@@ -12,6 +12,7 @@ Settings come from the environment that ./puppet exports from config/puppet.env.
 """
 
 import os
+import math
 import re
 import socket
 import subprocess
@@ -110,6 +111,9 @@ def tail(window, lines=40):
 
 
 # ------------------------------------------------------------------ ROS facts
+HEADING_TOLERANCE = 20.0  # [deg] start heading the app still shows the right way round
+
+
 class Ros:
     def __init__(self):
         import rosgraph
@@ -131,8 +135,24 @@ class Ros:
         rospy.init_node("puppet_status", anonymous=True, disable_signals=True)
         for t in ["/joint_states", E["BASE_TOPIC"], E["PUCK_TOPIC"], "/odom_mocap", "/puck_mocap"]:
             self.stamps[t] = deque(maxlen=2000)
-            rospy.Subscriber(t, rospy.AnyMsg, lambda _m, t=t: self.stamps[t].append(time.time()), queue_size=50)
+            rospy.Subscriber(t, rospy.AnyMsg, lambda m, t=t: self._msg(t, m), queue_size=50)
         self.started = True
+
+    heading = None  # [deg] TIAGo's yaw in Motive's frame, from the base rigid body
+
+    def _msg(self, topic, m):
+        self.stamps[topic].append(time.time())
+        if topic == E["BASE_TOPIC"]:
+            # One node gets one message type per topic (AnyMsg here), so decode the pose by hand.
+            from geometry_msgs.msg import PoseStamped
+            try:
+                self._base_pose(PoseStamped().deserialize(m._buff))
+            except Exception:
+                pass
+
+    def _base_pose(self, msg):
+        q = msg.pose.orientation
+        self.heading = math.degrees(math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)))
 
     def rate(self, topic, window=2.0):
         now = time.time()
@@ -247,8 +267,15 @@ def rows(ros, bg):
             add("fail", "Motive (gaia)", "%s does not answer" % E["MOTIVE_IP"], "gaia on? Same network?")
     for label, topic in (("OptiTrack base", E["BASE_TOPIC"]), ("OptiTrack puck", E["PUCK_TOPIC"])):
         hz = ros.rate(topic)
-        if hz > 0:
-            add("ok", label, "%s %.0f Hz" % (topic, hz), "")
+        if hz > 0 and label == "OptiTrack base" and ros.heading is not None and abs(ros.heading) > HEADING_TOLERANCE:
+            # pose_to_odom.py zeroes the heading at start but keeps Motive's positions: the app
+            # shows driving the right way round only if TIAGo started facing Motive's +x.
+            add("wait", label, "%s %.0f Hz, heading %+.0f deg" % (topic, hz, ros.heading),
+                "TIAGo should face Motive's +x (0 deg), or driving shows backwards in the app: "
+                "./puppet down, turn TIAGo, ./puppet up")
+        elif hz > 0:
+            extra = ", heading %+.0f deg" % ros.heading if label == "OptiTrack base" and ros.heading is not None else ""
+            add("ok", label, "%s %.0f Hz%s" % (topic, hz, extra), "")
         else:
             seen = ros.topics(r"^/natnet_ros/.*/pose$")
             add("fail", label, "%s silent" % topic,
