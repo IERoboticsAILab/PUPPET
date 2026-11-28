@@ -11,7 +11,7 @@ play_motion:
       - arm_6_joint
       - arm_7_joint
       points:
-      - positions: [0.30, 0.0, -0.8, 1.7, -1.5, 0.0, 1.0, 0.0]
+      - positions: [0.15, 1.57, -1.0, -3.14, 1.0, -1.57, 0.0, 0.0]
         time_from_start: 5.0
       meta:
         name: Extend

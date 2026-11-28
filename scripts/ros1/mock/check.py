@@ -4,9 +4,10 @@
     check.py owner tp|pal          who drives the joints (exit 1 if not as expected)
     check.py at MOTION             the arm is at /play_motion/motions/MOTION (max error 0.01 rad)
     check.py ee-save FILE          save the hand pose (gripper_grasping_frame in torso_lift_link)
-    check.py ee-moved FILE DX DY DZ [--expect-jump]
+    check.py ee-moved FILE DX DY DZ [--expect-jump] [--one-to-one]
                                    how the hand moved since ee-save, for a headset offset (DX, DY, DZ),
-                                   next to what arm_tp_controller's maths predicts (R0 R0 d)
+                                   next to what arm_tp_controller's maths predicts (R0 R0 d);
+                                   --one-to-one also requires it to equal the headset offset
 """
 import json
 import math
@@ -84,6 +85,10 @@ def main():
         if "--expect-jump" in sys.argv:
             return 0
         print("  %s  hand moved as arm_tp_controller's maths predicts (off by %.1f cm)" % ("ok  " if err < 0.01 else "FAIL", 100 * err))
+        if "--one-to-one" in sys.argv:
+            off = math.dist(moved, d)
+            print("  %s  hand moved like the headset (off by %.1f cm)" % ("ok  " if off < 0.01 else "FAIL", 100 * off))
+            return 0 if err < 0.01 and off < 0.01 else 1
         return 0 if err < 0.01 else 1
     print(__doc__)
     return 2

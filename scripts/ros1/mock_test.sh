@@ -100,7 +100,7 @@ check at extend || FAILS=$((FAILS + 1))
 step "./puppet status before the headset connects"
 out=$(puppet status --once 2>&1) && pass "status: nothing FAILs" || bad "status reports a FAIL"
 for row in "ok .*TIAGo .*SSH ok" "ok .*E-stop .*released" "ok .*Joint states" "ok .*Controllers .*headset drives" \
-           "ok .*ROS-TCP endpoint .*listening" "wait.*Quest .*not connected" "ok .*OptiTrack base .*Hz" \
+           "ok .*ROS-TCP endpoint .*listening" "wait.*Quest .*not connected" "ok .*OptiTrack base .*Hz, heading \\+0 deg" \
            "ok .*OptiTrack puck .*Hz" "ok .*/odom_mocap" "ok .*B button .*ready" "ok .*Processes .*mocap"; do
   expect "status row: $row" "$row" "$out"
 done
@@ -114,18 +114,18 @@ out=$(puppet check 2>&1) || true
 expect "check shows the Quest" "ok .*Quest connected from $SUB.57" "$out"
 wait
 
-step "B button: offer (arm follows only after this, in the app)"
+step "B button: the app asks for offer, TIAGo plays extend (ARM_OFFER_MOTION); arm follows only after this"
 out=$(quest --arm-motion offer 2>&1) || true; echo "$out"
 expect "offer succeeded" "ok .*ArmMotion 'offer': success=True" "$out"
-check at offer || FAILS=$((FAILS + 1))
+check at extend || FAILS=$((FAILS + 1))
 check owner tp || FAILS=$((FAILS + 1))
 
-step "Arm follows the hand from offer: how each headset direction maps"
+step "Arm follows the hand from extend: each headset direction maps 1:1"
 for d in "0.05 0 0" "0 0.05 0" "0 0 0.05"; do
   check ee-save /tmp/ee.json
   quest --arm-move $d --seconds 2 >/dev/null
   sleep 1
-  check ee-moved /tmp/ee.json $d || FAILS=$((FAILS + 1))
+  check ee-moved /tmp/ee.json $d --one-to-one || FAILS=$((FAILS + 1))
 done
 
 step "WiFi hiccup while following: a 0.6 s pause in the stream (informational)"
@@ -134,14 +134,14 @@ quest --arm-move 0.05 0 0 --seconds 2 --gap 0.6
 sleep 1
 check ee-moved /tmp/ee.json 0.05 0 0 --expect-jump
 
-step "B button: home (about 13 s, longer than the old 10 s wait)"
+step "B button: home (13 s in the mock, longer than the old 10 s wait)"
 out=$(quest --arm-motion home 2>&1) || true; echo "$out"
 expect "home succeeded" "ok .*ArmMotion 'home': success=True" "$out"
 check at home || FAILS=$((FAILS + 1))
 check owner tp || FAILS=$((FAILS + 1))
 
 step "A motion longer than 30 s is reported as failed, not as done"
-on_tiago "rosparam set /play_motion/slowdown 5"
+on_tiago "rosparam set /play_motion/slowdown 8"  # extend: 5 s x 8 = 40 s
 out=$(quest --arm-motion offer 2>&1) || true; echo "$out"
 expect "cut-off motion reported as failed" "FAIL .*success=False .*did not finish within 30 s" "$out"
 check owner tp || FAILS=$((FAILS + 1))
