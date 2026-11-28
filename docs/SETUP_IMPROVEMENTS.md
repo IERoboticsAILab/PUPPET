@@ -13,6 +13,8 @@ This branch replaces the six-terminal startup with a single command on the `arch
 ./puppet down       # stop everything in reverse order
 ```
 
+Since branch `ros1-demo`, `up` ends in the live status view (`./puppet status`) instead of tmux, and `./puppet logs` shows the process logs. The demo runbook is [`DEMO.md`](DEMO.md).
+
 `./puppet up` runs the same commands as Sections 7–8 and 11 of the ReadMe. Every long-running process still gets its own window with its own log, now as tmux windows instead of separate terminals:
 
 | Before (ReadMe §11) | Now |
@@ -131,9 +133,20 @@ In a `ros:noetic-ros-base` Docker container (arm64):
 - position as `(z, -x, y)`;
 - orientation as `(z, x, y, w)`, which does not match the position's handedness.
 
-So the mapping changes with the pose the arm is in when B finishes:
-- after `extend`, up↔down and left↔right are swapped;
-- after `offer`, up/down comes out sideways.
+So the mapping changes with the pose the arm is in when B finishes. The position part moves the
+hand by `R0·R0·d`, where `R0` is the gripper's orientation in `torso_lift_link` at the start
+(FK on PAL's URDF for TIAGo 38):
+- the repo's old `extend` `[0.30, 0.0, -0.8, 1.7, -1.5, 0.0, 1.0, 0.0]` scrambles every axis
+  (this is the `extend` the 2026-10-26 notes describe);
+- PAL's `offer` (what the app asks for on B): forward stays forward, up↔down and left↔right are
+  swapped, wrist rolled 90° (seen again on the robot on 2026-11-28);
+- Mahika's `extend` `[0.15, 1.57, -1.0, -3.14, 1.0, -1.57, 0.0, 0.0]` (deployed on TIAGo):
+  `R0` is a 180° turn about forward, so `R0·R0 = I` and the hand maps 1:1, gripper level.
+
+Since 2026-11-28, B plays Mahika's `extend` when the app asks for `offer` (`ARM_OFFER_MOTION`,
+read by the repo's `arm_motion.py`), and the repo's `telepresence_motions.yaml` matches the
+deployed file again. Checked offline; still to confirm on the robot. Orientation still goes
+through the gripper frame, so wrist rotations are not 1:1.
 
 Redefining `offer` as a base-aligned pose was tried and made the motion worse, so it was reverted. Fix this in simulation (Gazebo TIAGo with the telepresence controllers) before the next hardware attempt: express the command in `start_link` in the controller, and fix the quaternion conversion in Unity.
 
@@ -142,3 +155,35 @@ Redefining `offer` as a base-aligned pose was tried and made the motion worse, s
 - Right B toggles `offer` ↔ `home`, and works only while following is on.
 - Triggers and grips drive the gripper.
 - Left X and Y control speaker and microphone.
+
+## 2026-11-28 lab session (ROS 1 demo dry run)
+
+**archimedes.** The account `rsagastegui` has no home folder; `/var/tmp/rsagastegui` stands in
+for it. `source /var/tmp/rsagastegui/env.sh` in every terminal: it sets HOME, puts tmux (a
+micromamba env) and an `ssh` wrapper on the PATH, and cd's into the checkout. ssh ignores
+`$HOME` and looks in the missing `/home/rsagastegui/.ssh`, so the wrapper
+(`~/.local/bin/ssh`) passes `-F /var/tmp/rsagastegui/.ssh/config` (key, known_hosts). That key
+is in `pal@tiago-38c`'s `authorized_keys`, so `doctor` and the status view reach TIAGo without
+a password.
+
+**OptiTrack: take it from hydra, never connect to Motive directly.** `natnet_ros_cpp` (NatNet
+SDK 4.0, `install_sdk.sh`) crashed with SIGSEGV in `ClientCore::UnpackMarkerSetData` a second
+after connecting to Motive. And Motive's unicast serves one client, which is the lab's central
+mocap server on hydra (10.205.10.254). Farah's `MOCAP_SOURCE=hydra` (default) relays
+`/natnet_ros/<body>/pose` from hydra's ROS 1 master to TIAGo's at 120 Hz. Needs Home Assistant:
+Lab map → OptiTrack → ROS1. hydra learns body names when it starts: bodies enabled in Motive
+afterwards appear only after switching central mocap off and back to ROS1. The relay's
+`mocap.launch` line needed a fix (roslaunch rejects `$(eval)` mixed with other substitutions).
+
+**Heading.** `pose_to_odom.py` publishes the heading relative to the start, the position in
+Motive's frame. With TIAGo starting at -178° (facing Motive's -x), driving forward moved the
+model backwards in the app. Workaround: park TIAGo facing +x; the status view shows the heading.
+Fix later: publish one consistent frame (absolute yaw, or positions rotated into the start
+frame), together with the app.
+
+**`./puppet up` waits at its questions.** No video and a dead A button meant `up` was still
+waiting at a question in its terminal, not that the app was broken.
+
+**Keyboard driving.** Neither `key_teleop` nor `teleop_twist_keyboard` is installed on TIAGo.
+A 20-line script publishing `/mobile_base_controller/cmd_vel` from w/a/s/d was run from
+`/tmp`.
