@@ -77,7 +77,7 @@ done
 docker exec $A bash -c "install -d -m 700 /root/.ssh && install -m 600 /keys/id /root/.ssh/id_ed25519 &&
   printf 'Host *\n  StrictHostKeyChecking accept-new\n' > /root/.ssh/config &&
   printf '%s\n' 'source /puppet/config/puppet.env' 'ROS_MASTER_URI=http://$SUB.26:11311' 'ROS_IP=$SUB.122' \
-    'MOTIVE_IP=$SUB.26' 'TIAGO_SSH=pal@$SUB.26' 'TCP_IP=$SUB.26' 'TIAGO_WS_SETUP=/ws/devel/setup.bash' > /root/puppet.env"
+    'MOCAP_SOURCE=motive' 'MOTIVE_IP=$SUB.26' 'TIAGO_SSH=pal@$SUB.26' 'TCP_IP=$SUB.26' 'TIAGO_WS_SETUP=/ws/devel/setup.bash' > /root/puppet.env"
 end=$((SECONDS + 180))
 until on_tiago "grep -q 'fake play_motion ready' /tmp/tiago.log" 2>/dev/null && check owner pal >/dev/null 2>&1; do
   if (( SECONDS > end )); then bad "mock TIAGo did not come up"; on_tiago "tail -30 /tmp/tiago.log"; exit 1; fi

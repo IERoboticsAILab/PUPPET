@@ -169,6 +169,7 @@ proc() {
       ros_env
       # --wait: never start a local roscore; the master is TIAGo's.
       exec roslaunch --wait puppet_bringup mocap.launch \
+        source:="$MOCAP_SOURCE" hydra_master:="$HYDRA_MASTER_URI" \
         server_ip:="$MOTIVE_IP" client_ip:="$ROS_IP" udp_client:="$MOCAP_UDP_CLIENT" \
         base_topic:="$BASE_TOPIC" puck_topic:="$PUCK_TOPIC" ;;
     play_motion)
@@ -207,7 +208,20 @@ doctor() {
   local tiago_up=false
   if ping -c 1 -W 2 "$master_host" >/dev/null 2>&1; then ok "TIAGo $master_host reachable"; tiago_up=true
   else fail "cannot ping ROS master host $master_host (TIAGo on?)"; bad=1; fi
-  if ping -c 1 -W 2 "$MOTIVE_IP" >/dev/null 2>&1; then ok "Motive $MOTIVE_IP reachable"; else fail "cannot ping Motive host $MOTIVE_IP"; bad=1; fi
+  case "$MOCAP_SOURCE" in
+    hydra)
+      if ROS_MASTER_URI=$HYDRA_MASTER_URI timeout 6 rostopic list >/dev/null 2>&1; then
+        ok "central mocap: hydra's master $HYDRA_MASTER_URI answers"
+        for n in "$BASE_TOPIC" "$PUCK_TOPIC"; do
+          if ROS_MASTER_URI=$HYDRA_MASTER_URI timeout 6 rostopic list 2>/dev/null | grep -qx "$n"; then ok "hydra publishes $n"
+          else warn "hydra does not publish $n (ROS1 server on? Home Assistant: Lab map -> OptiTrack -> ROS1; rigid body in Motive?)"; fi
+        done
+      else fail "central mocap: hydra's master $HYDRA_MASTER_URI not reachable"; bad=1; fi ;;
+    motive)
+      warn "MOCAP_SOURCE=motive: this machine takes Motive's only NatNet slot; central mocap (hydra/medusa) must be off"
+      if ping -c 1 -W 2 "$MOTIVE_IP" >/dev/null 2>&1; then ok "Motive $MOTIVE_IP reachable"; else fail "cannot ping Motive host $MOTIVE_IP"; bad=1; fi ;;
+    *) fail "MOCAP_SOURCE must be hydra or motive (is '$MOCAP_SOURCE')"; bad=1 ;;
+  esac
 
   drop_stale_ssh
   if [[ "$tiago_up" != true ]]; then :
@@ -223,7 +237,7 @@ doctor() {
     esac
     if topic_live /joint_states 5; then ok "/joint_states publishing"
     else warn "/joint_states not publishing (motors off? if the green button blinks, press it)"; fi
-    for n in /natnet_ros /optitrack_pose_to_odom /puck_pose_to_odom /tp_controller_switcher /tp_arm_motion; do
+    for n in /natnet_ros /mocap_relay /optitrack_pose_to_odom /puck_pose_to_odom /tp_controller_switcher /tp_arm_motion; do
       if node_up "$n"; then warn "$n already running (earlier session?): stop it before ./puppet up"; fi
     done
     if node_up /play_motion; then warn "/play_motion already running; it will be reused, not relaunched"; fi
@@ -239,7 +253,7 @@ check() {
   step "Session health"
   if master_up; then ok "ROS master"; else fail "ROS master $ROS_MASTER_URI"; return 1; fi
   if topic_live /joint_states; then ok "/joint_states"; else fail "/joint_states"; bad=1; fi
-  if topic_live "$BASE_TOPIC"; then ok "$BASE_TOPIC"; else fail "$BASE_TOPIC (rigid body streaming in Motive?)"; bad=1; fi
+  if topic_live "$BASE_TOPIC"; then ok "$BASE_TOPIC"; else fail "$BASE_TOPIC (rigid body streaming in Motive? central mocap on ROS1?)"; bad=1; fi
   if topic_live "$PUCK_TOPIC"; then ok "$PUCK_TOPIC"
   else
     fail "$PUCK_TOPIC"; bad=1
@@ -334,7 +348,7 @@ up() {
 
   step "Starting OptiTrack bridge + pose-to-odom (window: mocap)"
   start_window mocap
-  wait_for 30 "$BASE_TOPIC" topic_live "$BASE_TOPIC" || warn "base rigid body not streaming yet; check Motive on gaia"
+  wait_for 30 "$BASE_TOPIC" topic_live "$BASE_TOPIC" || warn "base rigid body not streaming yet; check Motive on gaia and that central mocap is on ROS1"
   wait_for 15 "/odom_mocap" topic_live /odom_mocap || true
 
   move_to_start_and_teleop

@@ -62,7 +62,7 @@ class Background:
         self.lock = threading.Lock()
 
     def poll(self):
-        f = {"tiago_ping": ping(MASTER_HOST), "motive_ping": ping(E.get("MOTIVE_IP", "")) if E.get("MOTIVE_IP") else None}
+        f = {"tiago_ping": ping(MASTER_HOST), "motive_ping": ping(E.get("MOTIVE_IP", "")) if E.get("MOTIVE_IP") and E.get("MOCAP_SOURCE") == "motive" else None}
         remote = (
             "echo estop=$(timeout 4 rostopic echo -n 1 /power_status/is_emergency 2>/dev/null | head -1); "
             "echo listen=$(ss -Hltn 'sport = :%s' | wc -l); "
@@ -242,7 +242,7 @@ def rows(ros, bg):
         add("wait", "Quest", "not connected", "Quest on the lab WiFi, then Library > Unknown Sources > pxspatial. Restart the app if it was open before telepresence started.")
 
     # OptiTrack
-    if E.get("MOTIVE_IP"):
+    if E.get("MOTIVE_IP") and E.get("MOCAP_SOURCE") == "motive":
         if f.get("motive_ping") is False:
             add("fail", "Motive (gaia)", "%s does not answer" % E["MOTIVE_IP"], "gaia on? Same network?")
     for label, topic in (("OptiTrack base", E["BASE_TOPIC"]), ("OptiTrack puck", E["PUCK_TOPIC"])):
@@ -252,7 +252,7 @@ def rows(ros, bg):
         else:
             seen = ros.topics(r"^/natnet_ros/.*/pose$")
             add("fail", label, "%s silent" % topic,
-                "Motive streaming, rigid body visible?" + (" Published: %s" % " ".join(seen) if seen else " (no /natnet_ros/*/pose at all: ./puppet logs mocap)"))
+                "Motive streaming, rigid body visible, central mocap on ROS1?" + (" Published: %s" % " ".join(seen) if seen else " (no /natnet_ros/*/pose at all: ./puppet logs mocap)"))
     for topic in ("/odom_mocap", "/puck_mocap"):
         src = E["BASE_TOPIC"] if topic == "/odom_mocap" else E["PUCK_TOPIC"]
         if ros.rate(topic) > 0:

@@ -10,6 +10,9 @@ motion: **press the e-stop**. Never try to catch the arm.
    then press the **blinking green button** so the motors get power.
 2. **Motive on gaia**: running, streaming on, both rigid bodies tracked: `umh_tiago_base` (robot)
    and `umh_object_mahika` (puck).
+   **Central mocap on ROS1**: Home Assistant, Lab map → OptiTrack → ROS1. PUPPET takes the poses
+   from hydra (`MOCAP_SOURCE=hydra`) and does not connect to Motive, so nothing else in the lab
+   loses tracking. Don't start a NatNet driver on archimedes.
 3. **Quest**: charged, on the lab WiFi. Don't open the app yet.
 4. **archimedes**: open a terminal in the PUPPET checkout (branch `ros1-demo`).
 
