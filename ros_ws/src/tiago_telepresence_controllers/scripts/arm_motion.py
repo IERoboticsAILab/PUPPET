@@ -61,10 +61,17 @@ def execute_arm_motion(command):
     rospy.loginfo("Motion '%s' already completed." % command)
     return True, None
 
-  rospy.loginfo("Executing motion: %s", command)
+  # The Quest app asks for "offer". ~offer_motion (default "offer") names the PlayMotion motion
+  # played for it: arm following only maps hand motion 1:1 from some start poses, and PAL's
+  # offer is not one of them (up/down and left/right mirrored, wrist rolled 90 degrees).
+  motion = rospy.get_param("~offer_motion", "offer") if command == "offer" else command
+  if motion != command:
+    rospy.loginfo("Executing motion: %s (plays '%s')", command, motion)
+  else:
+    rospy.loginfo("Executing motion: %s", command)
 
   goal = PlayMotionGoal()
-  goal.motion_name = command
+  goal.motion_name = motion
   goal.skip_planning = False
 
   pre_switch_controllers()

@@ -182,7 +182,7 @@ proc() {
         # and the fixes in it apply without a pal_deploy. It uses the messages deployed on TIAGo.
         local code
         code=$(base64 < "$PUPPET_ROOT/ros_ws/src/tiago_telepresence_controllers/scripts/arm_motion.py" | tr -d '\n')
-        tiago -t "exec python3 -c \"\$(echo $code | base64 -d)\" __name:=tp_arm_motion"
+        tiago -t "exec python3 -c \"\$(echo $code | base64 -d)\" __name:=tp_arm_motion _offer_motion:=$ARM_OFFER_MOTION"
       else
         tiago -t "exec rosrun tiago_telepresence_controllers arm_motion.py __name:=tp_arm_motion"
       fi ;;
