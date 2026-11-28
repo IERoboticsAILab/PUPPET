@@ -33,9 +33,12 @@
   <arg name="hydra_master" default="http://10.205.10.254:11311"/>
 
   <group if="$(eval arg('source') == 'hydra')">
-    <!-- Only the two bodies PUPPET uses (their names are taken from the topics). -->
+    <!-- Only the two bodies PUPPET uses (their names are taken from the topics). roslaunch allows
+         $(eval) only as a whole attribute, so the names get their own args. -->
+    <arg name="base_body" value="$(eval arg('base_topic').split('/')[2])"/>
+    <arg name="puck_body" value="$(eval arg('puck_topic').split('/')[2])"/>
     <node pkg="puppet_bringup" type="mocap_relay_ros1.py" name="mocap_relay" output="screen" respawn="true" respawn_delay="2"
-          args="--hydra $(arg hydra_master) $(eval arg('base_topic').split('/')[2]) $(eval arg('puck_topic').split('/')[2])"/>
+          args="--hydra $(arg hydra_master) $(arg base_body) $(arg puck_body)"/>
   </group>
 
   <group if="$(eval arg('source') == 'motive')">
