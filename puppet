@@ -9,8 +9,7 @@
 #   ./puppet logs [NAME]  last lines of every process log, or of one (mocap, telepresence, arm_motion, play_motion)
 #   ./puppet reset-arm    stop telepresence, move to START_MOTION again, restart telepresence
 #   ./puppet drive        drive the base from the keyboard (hold w/s/a/d; let go to stop; h: arm home)
-#   ./puppet home         arm to 'home' (asks first): via the B-button node while telepresence runs,
-#                         else PlayMotion directly
+#   ./puppet home         arm to 'home' with PlayMotion (asks first; not while telepresence runs: use B)
 #   ./puppet attach       open the tmux session with all logs (leave again: Ctrl+B then D)
 #   ./puppet shell        a shell with the archimedes ROS environment loaded
 #
@@ -50,7 +49,7 @@ die()  { echo "${R}error:${N} $*" >&2; exit 1; }
 
 confirm() {
   [[ "${ASSUME_YES:-false}" == true ]] && return 0
-  local ans
+  local ans=""
   read -r -p "${B}$* [y/N] ${N}" ans
   [[ "$ans" == [yY]* ]]
 }
@@ -406,18 +405,13 @@ arm_home() {
   ros_env
   master_up || die "TIAGo's ROS master ($ROS_MASTER_URI) does not answer"
   [[ "$(estop_state)" == True ]] && die "E-stop pressed: release it and press the blinking green button"
-  if running arm_tp_controller && service_up /tp_arm_motion/command; then
-    # Telepresence owns the arm: the B-button node switches to PAL's controllers, plays home and
-    # switches back, exactly like B in the headset.
-    confirm "TIAGo's arm moves to 'home' now (about 16 s). Area clear, E-stop in reach?" || { echo "not moved"; return 1; }
-    tiago "rosservice call /tp_arm_motion/command \"command: 'home'\"" || return 1
-    warn "the headset app still thinks the arm is where B left it: its next B may play 'home' again"
-  else
-    node_up /play_motion || die "PlayMotion is not running on TIAGo (./puppet up starts it)"
-    running arm_controller || die "arm_controller is not running: ./puppet down first if telepresence is half up"
-    confirm "TIAGo's arm moves to 'home' now (about 16 s). Area clear, E-stop in reach?" || { echo "not moved"; return 1; }
-    tiago -t "rosrun play_motion run_motion home" || return 1
+  if running arm_tp_controller; then
+    die "telepresence has the arm: use B in the headset (A on), or ./puppet down first"
   fi
+  node_up /play_motion || die "PlayMotion is not running on TIAGo (./puppet up starts it)"
+  running arm_controller || die "arm_controller is not running"
+  confirm "TIAGo's arm moves to 'home' now (about 16 s). Area clear, E-stop in reach?" || { echo "not moved"; return 1; }
+  tiago -t "rosrun play_motion run_motion home" || return 1
   ok "arm at home"
 }
 
