@@ -172,7 +172,7 @@ proc() {
       exec roslaunch --wait puppet_bringup mocap.launch \
         source:="$MOCAP_SOURCE" hydra_master:="$HYDRA_MASTER_URI" \
         server_ip:="$MOTIVE_IP" client_ip:="$ROS_IP" udp_client:="$MOCAP_UDP_CLIENT" \
-        base_topic:="$BASE_TOPIC" puck_topic:="$PUCK_TOPIC" ;;
+        base_topic:="$BASE_TOPIC" puck_topic:="$PUCK_TOPIC" extra_bodies:="${MOCAP_EXTRA_BODIES:-}" ;;
     play_motion)
       tiago -t "exec roslaunch tiago_bringup play_motion.launch $PLAY_MOTION_ARGS" ;;
     telepresence)
