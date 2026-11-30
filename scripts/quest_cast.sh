@@ -9,8 +9,14 @@
 # The window shows the middle of the left eye (the raw eye image is fish-eyed at the edges).
 # It restarts by itself if the connection drops. Close the window or Ctrl+C here to stop.
 # Mouse and keyboard in the window are NOT sent to the Quest (--no-control).
+# The Quest turns its display off when nobody wears it, which makes the window black. While casting,
+# this wakes it and tells it the headset is worn (proximity sensor overridden); stopping undoes that.
 set -uo pipefail
-trap "echo; exit 0" INT
+dev=""
+restore() {  # give the proximity sensor back, so the Quest sleeps again when taken off
+  [[ -n "$dev" ]] && adb -s "$dev" shell am broadcast -a com.oculus.vrpowermanager.automation_disable >/dev/null 2>&1
+}
+trap 'echo; restore; exit 0' INT TERM
 
 QUEST_IP=${QUEST_IP:-10.205.3.212}   # the lab Quest 2's address on the lab WiFi
 PORT=5555
@@ -49,11 +55,13 @@ while true; do
     fi
     sleep 3; continue
   fi
+  adb -s "$dev" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1
+  adb -s "$dev" shell am broadcast -a com.oculus.vrpowermanager.prox_close >/dev/null 2>&1
   echo "Casting from $dev (close the window or Ctrl+C to stop)"
   scrcpy -s "$dev" --crop "$CROP" --max-fps 30 --video-bit-rate 8M --no-audio --no-control \
     --window-title "$TITLE"
   rc=$?
-  [[ $rc -eq 0 ]] && exit 0   # window closed by the user
+  [[ $rc -eq 0 ]] && { restore; exit 0; }   # window closed by the user
   echo "Connection dropped; reconnecting in 2 s (Ctrl+C to stop)"
   sleep 2
 done
