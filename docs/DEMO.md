@@ -23,6 +23,11 @@ motion: **press the e-stop**. Never try to catch the arm.
 
 ## Start
 
+To place TIAGo first (arm in, floor clear): `./puppet drive`. Hold `w`/`s` to drive
+forward/back, `a`/`d` to turn. TIAGo stops 0.6 s after you let go. `q` quits. It refuses while
+the e-stop is pressed. Speeds: `DRIVE_SPEED` (0.2 m/s) and `DRIVE_TURN` (0.4 rad/s) in the
+environment.
+
 ```
 ./puppet up
 ```

@@ -8,6 +8,7 @@
 #   ./puppet check        one-shot health check of a running session
 #   ./puppet logs [NAME]  last lines of every process log, or of one (mocap, telepresence, arm_motion, play_motion)
 #   ./puppet reset-arm    stop telepresence, move to START_MOTION again, restart telepresence
+#   ./puppet drive        drive the base from the keyboard (hold w/s/a/d; let go to stop)
 #   ./puppet attach       open the tmux session with all logs (leave again: Ctrl+B then D)
 #   ./puppet shell        a shell with the archimedes ROS environment loaded
 #
@@ -399,6 +400,15 @@ down() {
   ok "session closed. Robot power-down: ReadMe Section 15."
 }
 
+drive() {
+  ros_env
+  master_up || die "TIAGo's ROS master ($ROS_MASTER_URI) does not answer"
+  [[ "$(estop_state)" == True ]] && die "E-stop pressed: release it and press the blinking green button"
+  have_session && warn "telepresence is running: the Quest's thumbsticks drive the base too"
+  echo "Arm in (home) and the floor around TIAGo clear?"
+  exec python3 "$PUPPET_ROOT/scripts/drive.py"
+}
+
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; }
 
 # ---------------------------------------------------------------- main
@@ -419,6 +429,7 @@ case "$cmd" in
   check)     check ;;
   doctor)    doctor ;;
   reset-arm) reset_arm ;;
+  drive)     drive ;;
   attach)    tm attach -t "$SESSION" ;;
   status)    status_view "$@" ;;
   logs)      logs "$@" ;;
