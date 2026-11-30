@@ -40,6 +40,12 @@ Fixes for what pxspatial showed on the robot that day. pxspatial stays installed
 - **Wrist:** the orientation goes out as `(-qz, qx, -qy, w)`. This un-mirrors wrist roll and also yaw (turning the hand left or right about the vertical). Pitch is unchanged.
 - **Tested in Play mode** with `fake_endpoint.py --mocap`, which publishes the poses measured that day: the robot stays at its scene spot. Relative to the robot, the table is 1.30 m to its left, and the shelf and puck are about 1.3 m behind it, as in Motive. Not tested on the robot.
 
+**Second build, `ros1-6c2212d`**, after Rodrigo's first test on the robot:
+- **Everything was white.** The project's images had never been committed after it moved into `unity/PUPPET_Unity`: 235 `.meta` files and 0 images. The 174 that are in git history are restored from LFS with the same GUIDs. The wall, shelf and floor textures come from Poly Haven via `unity/tools/fetch_textures.sh`, which `build_quest.sh` runs. The cola can and unused TextMesh Pro / Standard Assets examples are still missing.
+- **The robot model shook.** The follower read back `base_link`'s transform, which physics also writes, because `base_link` is an articulation root. It now smooths its own pose and moves the root with `ArticulationBody.TeleportRoot`.
+- **Audio is off** (`"audio": false` in `puppet_settings.json`, the default). TIAGo has no `audio_common_msgs`, so the endpoint rejected `/audio_out/audio` with "Unknown message class", and pxspatial got the same error. The mic permission prompt can still appear. Turning audio on needs `ros-noetic-audio-common` on TIAGo first.
+- **The table, shelf and puck weren't visible.** They are placed correctly relative to the robot. But with `"robotYawOffset": 90` (the rigid body's x axis is the robot's forward), today's layout put the shelf and puck inside the virtual room's back wall, and the table on the operator's spot. If TIAGo's front faces the shelf, use `-90`. The setting is in `puppet_settings.json` (`unity/quest.sh edit`) and needs no rebuild.
+
 Check in the headset, robot clear, e-stop in hand:
 - [ ] The VR robot faces the same way as the real one relative to the table and shelf. If it's turned by a fixed angle, change `modelYawOffset` (90) on `base_link`'s `TiagoMocapFollower`. If the robot drives the wrong way, the rigid body's x axis isn't the robot's forward.
 - [ ] The table, shelf and puck are where they really are around the robot. The table and shelf can look turned by 180°; that's expected, because both look the same either way.
