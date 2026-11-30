@@ -89,6 +89,22 @@ step "./puppet doctor"
 out=$(puppet doctor 2>&1) && pass "doctor exit 0" || bad "doctor exit $?"
 expect "e-stop read from TIAGo" "ok .*E-stop released" "$out"
 
+step "./puppet drive: TIAGo moves only while a key is held"
+on_tiago "(timeout 12 rostopic echo -p /mobile_base_controller/cmd_vel > /tmp/cmd_vel.csv 2>/dev/null &)"
+sleep 2
+out=$(on_arch "(until rosnode list 2>/dev/null | grep -q puppet_drive; do sleep 0.2; done; sleep 1; for i in 1 2 3 4 5; do printf w; sleep 0.2; done; sleep 1.5; printf a; sleep 0.3; printf q) | ./puppet drive" 2>&1) \
+  && pass "drive exit 0" || bad "drive exit $?"
+expect "drive says it stopped" "stopped" "$out"
+sleep 1
+vel=$(on_tiago "cut -d, -f2,7 /tmp/cmd_vel.csv | tail -n +2")
+expect "w drives forward at 0.2 m/s" "^0\.2,0\.0$" "$vel"
+expect "a turns left at 0.4 rad/s" "^0\.0,0\.4$" "$vel"
+expect "stops after letting go and at the end" "^0\.0,0\.0$" "$(tail -1 <<<"$vel")"
+fwd=$(grep -c '^0\.2,0\.0$' <<<"$vel" || true)
+# 5 presses 0.2 s apart, then held 0.6 s more: about 1.4 s at 10 Hz
+(( fwd >= 10 && fwd <= 18 )) && pass "forward for ${fwd} messages (~1.4 s: stops 0.6 s after the last key)" \
+  || bad "forward for ${fwd} messages, expected about 14"
+
 step "./puppet up --yes --detach"
 out=$(puppet up --yes --detach 2>&1) && pass "up exit 0" || { bad "up failed"; echo "$out" | tail -30 | sed 's/^/        | /'; }
 expect "extend played" "Moving to 'extend'" "$out"
@@ -157,6 +173,8 @@ sleep 4
 out=$(puppet status --once 2>&1) || true
 expect "e-stop pressed, with the recovery steps" "FAIL.*E-stop .*PRESSED" "$out"
 expect "e-stop hint" "blinking green button" "$out"
+out=$(on_arch "printf q | ./puppet drive" 2>&1) && bad "drive should refuse with the e-stop pressed" || pass "drive refuses"
+expect "drive names the e-stop" "E-stop pressed" "$out"
 on_tiago "rosnode kill /estop_pressed >/dev/null; (rostopic pub -r 1 /power_status/is_emergency std_msgs/Bool False __name:=estop >/dev/null 2>&1 &)"
 on_arch "tmux -L puppet send-keys -t puppet:mocap C-c"
 sleep 4
