@@ -39,11 +39,27 @@ starts (no video, A does nothing) until all three are answered. After that it st
 and ends in the **status view**: one line per part, refreshed every 2 s. Every line should say
 `ok`. Only `Quest: wait` is expected.
 
-Now on the Quest: **Library > Unknown Sources > pxspatial**. Open it only now: an app opened
-before telepresence started never connects, so quit and reopen it. The status view switches to
-`Quest connected from ...`. In Unity, check that the robot and the puck sit where they really are.
+Now on the Quest: **Library > Unknown Sources > PUPPET ROS1** (the demo app since 2026-11-30;
+Mahika's **pxspatial** stays installed as the fallback). Open only one of them, and only now: an
+app opened before telepresence started never connects, so quit and reopen it. The status view
+switches to `Quest connected from ...`.
 
-Ctrl+C closes the status view; the demo keeps running. `./puppet status` opens it again.
+PUPPET ROS1 (built from `unity-ros1-demo`, PR #7) places TIAGo, the puck, the table and the shelf
+from their OptiTrack poses, so they sit where they really are around the robot. pxspatial pins
+the robot and puck to fixed scene spots, with mirrored wrist turns. PUPPET ROS1's tunables live on
+the Quest in `puppet_settings.json` and change without a rebuild (`unity/quest.sh edit`):
+`robotYawOffset` -3, `tableYawOffset` -25.3, `shelfYawOffset` -14.5, `viewLeft` 0.4,
+`viewBack` 0.6, `viewUp` 0, `puckMarkerHeight` 0.12, `puckOffsetRight` -0.02, `headPitchDown`
+10, `audio` false (TIAGo has no `audio_common`, so audio never worked in the lab).
+
+Ctrl+C closes the status view; the demo keeps running. `./puppet status` opens it again (not
+`./puppet attach`: in the attached windows a Ctrl+C or `exit` stops that process).
+
+**Showing the headset view** (screen share, or a TV by HDMI/AirPlay mirroring), on the Mac the
+Quest is connected to: `quest-cast` (= `scripts/quest_cast.sh`). It opens a window with the
+middle of the left eye and reconnects by itself. USB cable, or once per Quest reboot
+`quest-cast wifi-setup` with the cable in, then it works over the lab WiFi. `quest-cast --wide`
+shows more, with more lens distortion. Meta's own casting needs a Meta account on the TV.
 
 ## In the headset
 
