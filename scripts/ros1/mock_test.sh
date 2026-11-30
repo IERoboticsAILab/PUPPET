@@ -105,6 +105,11 @@ fwd=$(grep -c '^0\.2,0\.0$' <<<"$vel" || true)
 (( fwd >= 10 && fwd <= 18 )) && pass "forward for ${fwd} messages (~1.4 s: stops 0.6 s after the last key)" \
   || bad "forward for ${fwd} messages, expected about 14"
 
+step "./puppet home before up: PlayMotion with PAL's controllers"
+out=$(puppet home --yes 2>&1) && pass "home exit 0" || bad "home exit $?"
+expect "arm at home" "ok .*arm at home" "$out"
+check at home || FAILS=$((FAILS + 1))
+
 step "./puppet up --yes --detach"
 out=$(puppet up --yes --detach 2>&1) && pass "up exit 0" || { bad "up failed"; echo "$out" | tail -30 | sed 's/^/        | /'; }
 expect "extend played" "Moving to 'extend'" "$out"
@@ -187,6 +192,21 @@ step "./puppet reset-arm --yes"
 out=$(puppet reset-arm --yes 2>&1) && pass "reset-arm exit 0" || pass "reset-arm ran (check FAILs expected: mocap stopped)"
 expect "back to extend, telepresence again" "ok .*arm_tp_controller running" "$out"
 check at extend || FAILS=$((FAILS + 1))
+
+step "./puppet home while telepresence runs: through the B-button node, telepresence stays"
+out=$(puppet home --yes 2>&1) && pass "home exit 0" || bad "home exit $?"
+expect "arm at home" "ok .*arm at home" "$out"
+check at home || FAILS=$((FAILS + 1))
+out=$(puppet check 2>&1) || true
+expect "telepresence still running" "ok .*arm_tp_controller running" "$out"
+
+step "./puppet drive: h asks, then homes the arm"
+puppet reset-arm --yes >/dev/null 2>&1 || true
+out=$(on_arch "(until rosnode list 2>/dev/null | grep -q puppet_drive; do sleep 0.2; done; sleep 1; printf h; sleep 8; printf 'y\n'; sleep 40; printf q) | ./puppet drive" 2>&1) \
+  && pass "drive exit 0" || bad "drive exit $?"
+expect "drive asks before moving the arm" "moves to 'home' now" "$out"
+expect "drive homed the arm" "ok .*arm at home" "$out"
+check at home || FAILS=$((FAILS + 1))
 
 step "./puppet down"
 out=$(puppet down 2>&1) && pass "down exit 0" || bad "down exit $?"

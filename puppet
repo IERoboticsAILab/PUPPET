@@ -8,7 +8,9 @@
 #   ./puppet check        one-shot health check of a running session
 #   ./puppet logs [NAME]  last lines of every process log, or of one (mocap, telepresence, arm_motion, play_motion)
 #   ./puppet reset-arm    stop telepresence, move to START_MOTION again, restart telepresence
-#   ./puppet drive        drive the base from the keyboard (hold w/s/a/d; let go to stop)
+#   ./puppet drive        drive the base from the keyboard (hold w/s/a/d; let go to stop; h: arm home)
+#   ./puppet home         arm to 'home' (asks first): via the B-button node while telepresence runs,
+#                         else PlayMotion directly
 #   ./puppet attach       open the tmux session with all logs (leave again: Ctrl+B then D)
 #   ./puppet shell        a shell with the archimedes ROS environment loaded
 #
@@ -266,7 +268,7 @@ check() {
   if endpoint_up; then ok "ROS-TCP endpoint $TCP_IP:$TCP_PORT (Unity)"; else fail "ROS-TCP endpoint $TCP_IP:$TCP_PORT"; bad=1; fi
   local peers
   peers=$(quest_peers)
-  if [[ -n "$peers" ]]; then ok "Quest connected from $peers"; else warn "no Quest connected yet (Library > Unknown Sources > pxspatial)"; fi
+  if [[ -n "$peers" ]]; then ok "Quest connected from $peers"; else warn "no Quest connected yet (Library > Unknown Sources > PUPPET ROS1)"; fi
   for c in arm_tp_controller gripper_tp_controller torso_tp_controller head_tp_controller; do
     s=$(controller_state "$c")
     if [[ "$s" == running ]]; then ok "$c running"; else fail "$c: $s"; bad=1; fi
@@ -357,7 +359,7 @@ up() {
   echo
   check || warn "some checks failed (above); fix them before teleoperating"
   echo
-  echo "${B}Ready.${N} Quest: Library > Unknown Sources > pxspatial. Check heading and puck in Unity before moving the arm."
+  echo "${B}Ready.${N} Quest: Library > Unknown Sources > PUPPET ROS1. Check that robot, table, shelf and puck sit right before moving the arm."
   echo "Stop: ./puppet down.  Status: ./puppet status.  Logs: ./puppet logs"
   if [[ "${ATTACH:-false}" == true ]]; then tm attach -t "$SESSION"
   elif [[ "${DETACH:-false}" != true ]]; then sleep 2; status_view; fi
@@ -400,6 +402,25 @@ down() {
   ok "session closed. Robot power-down: ReadMe Section 15."
 }
 
+arm_home() {
+  ros_env
+  master_up || die "TIAGo's ROS master ($ROS_MASTER_URI) does not answer"
+  [[ "$(estop_state)" == True ]] && die "E-stop pressed: release it and press the blinking green button"
+  if running arm_tp_controller && service_up /tp_arm_motion/command; then
+    # Telepresence owns the arm: the B-button node switches to PAL's controllers, plays home and
+    # switches back, exactly like B in the headset.
+    confirm "TIAGo's arm moves to 'home' now (about 16 s). Area clear, E-stop in reach?" || { echo "not moved"; return 1; }
+    tiago "rosservice call /tp_arm_motion/command \"command: 'home'\"" || return 1
+    warn "the headset app still thinks the arm is where B left it: its next B may play 'home' again"
+  else
+    node_up /play_motion || die "PlayMotion is not running on TIAGo (./puppet up starts it)"
+    running arm_controller || die "arm_controller is not running: ./puppet down first if telepresence is half up"
+    confirm "TIAGo's arm moves to 'home' now (about 16 s). Area clear, E-stop in reach?" || { echo "not moved"; return 1; }
+    tiago -t "rosrun play_motion run_motion home" || return 1
+  fi
+  ok "arm at home"
+}
+
 drive() {
   ros_env
   master_up || die "TIAGo's ROS master ($ROS_MASTER_URI) does not answer"
@@ -430,6 +451,7 @@ case "$cmd" in
   doctor)    doctor ;;
   reset-arm) reset_arm ;;
   drive)     drive ;;
+  home)      arm_home ;;
   attach)    tm attach -t "$SESSION" ;;
   status)    status_view "$@" ;;
   logs)      logs "$@" ;;
