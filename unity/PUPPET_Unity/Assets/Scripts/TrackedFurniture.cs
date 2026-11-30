@@ -21,6 +21,8 @@ public class TrackedFurniture : MonoBehaviour
     [Header("Rotation")]
     [Tooltip("Keep only the heading; the furniture is level, so this hides marker jitter.")]
     public bool yawOnly = true;
+    [Tooltip("Extra yaw (degrees, Unity) on top of the rigid body's. Set from puppet_settings.json.")]
+    public float yawOffset = 0f;
 
     [Header("Smoothing")]
     public float smoothing = 10f;
@@ -52,6 +54,7 @@ public class TrackedFurniture : MonoBehaviour
         mappedRot = MocapFrame.MapRotation(msg.pose.orientation);
         if (yawOnly)
             mappedRot = MocapFrame.YawOnly(mappedRot);
+        mappedRot *= Quaternion.Euler(0f, yawOffset, 0f);
         if (!havePose)
             firstPoseTime = Time.time;
         havePose = true;

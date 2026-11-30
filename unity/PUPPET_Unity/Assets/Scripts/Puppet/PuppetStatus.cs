@@ -157,7 +157,27 @@ namespace Puppet
             }
             foreach (var f in FindObjectsOfType<TiagoMocapFollower>())
                 f.modelYawOffset = s.robotYawOffset;
-            Debug.Log($"[PUPPET] Robot yaw offset {s.robotYawOffset}");
+            foreach (var f in FindObjectsOfType<TrackedFurniture>())
+            {
+                if (f.topicName.Contains("/table/")) f.yawOffset = s.tableYawOffset;
+                else if (f.topicName.Contains("/shelf/")) f.yawOffset = s.shelfYawOffset;
+            }
+            Debug.Log($"[PUPPET] Yaw offsets: robot {s.robotYawOffset}, table {s.tableYawOffset}, shelf {s.shelfYawOffset}");
+
+            // Operator viewpoint, relative to TIAGo's start pose. The mocap frame anchors TIAGo at its
+            // scene pose, so this is where it starts in VR too.
+            var robot = FindObjectOfType<TiagoMocapFollower>();
+            var origin = FindObjectOfType<Unity.XR.CoreUtils.XROrigin>();
+            if (robot != null && origin != null)
+            {
+                var t = robot.transform;
+                var fwd = Vector3.ProjectOnPlane(t.forward, Vector3.up).normalized;
+                var right = Vector3.Cross(Vector3.up, fwd);
+                var p = t.position - right * s.viewLeft - fwd * s.viewBack;
+                p.y = origin.transform.position.y + s.viewUp;
+                origin.transform.position = p;
+                Debug.Log($"[PUPPET] View: {s.viewLeft} m left, {s.viewBack} m back, {s.viewUp} m up of TIAGo; XR Origin at {p:F2}");
+            }
         }
 
         void OnDestroy()

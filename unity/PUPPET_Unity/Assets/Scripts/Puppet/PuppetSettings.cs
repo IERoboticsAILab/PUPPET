@@ -33,6 +33,17 @@ namespace Puppet
         // The model faces Unity +z, so 90 would mean the body's x axis is the robot's forward.
         // -3: measured on 2026-11-30 from a rosbag (16 straight drives): forward = body yaw + 93.
         public float robotYawOffset = -3f;
+        // Extra yaw for the table and shelf models (Unity degrees; +turns clockwise seen from above).
+        // Measured 2026-11-30: with these, the table's long side is perpendicular to TIAGo's forward
+        // and the shelf's parallel to it, as in the lab.
+        public float tableYawOffset = -25.3f;
+        public float shelfYawOffset = -14.5f;
+        // Where the operator stands in VR (the XR Origin), in metres from TIAGo's start pose, along
+        // its heading. Static in the room: it doesn't follow the robot. Mahika's scene had it 0.86 m
+        // to the left and 0.18 m ahead; the back wall is about 1.3 m behind TIAGo.
+        public float viewLeft = 0.86f;
+        public float viewBack = 1.0f;
+        public float viewUp = 0f;
 
         public const string FileName = "puppet_settings.json";
         public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);

@@ -20,20 +20,26 @@ def ros1_empty_joint_state(seq: int) -> bytes:
     return header + struct.pack("<IIII", 0, 0, 0, 0)
 
 
-def ros1_pose_stamped(seq: int, x, y, z, yaw_deg) -> bytes:
+def ros1_pose_stamped(seq: int, x, y, z, rot) -> bytes:
+    """rot: yaw in degrees, or a quaternion (qx, qy, qz, qw)."""
     import math
     now = time.time()
-    h = math.radians(yaw_deg) / 2
+    if isinstance(rot, tuple):
+        q = rot
+    else:
+        h = math.radians(rot) / 2
+        q = (0.0, 0.0, math.sin(h), math.cos(h))
     header = struct.pack("<III", seq, int(now), int((now % 1) * 1e9)) + struct.pack("<I", 5) + b"world"
-    return header + struct.pack("<7d", x, y, z, 0.0, 0.0, math.sin(h), math.cos(h))
+    return header + struct.pack("<7d", x, y, z, *q)
 
 
-# --mocap: rigid bodies at their real poses on 2026-11-30 (Motive, z-up): x, y, z, yaw.
+# --mocap: rigid bodies as measured on 2026-11-30 (Motive, z-up): x, y, z, yaw or quaternion.
+# The shelf's rigid body is upside down in Z-up (about 180 deg about y).
 MOCAP = {
-    "/natnet_ros/umh_tiago_base/pose": (1.30, 2.85, 1.20, -180.0),
+    "/natnet_ros/umh_tiago_base/pose": (1.30, 2.85, 1.20, -177.4),
     "/natnet_ros/umh_object_mahika/pose": (2.57, 2.83, 0.62, 0.0),
-    "/natnet_ros/table/pose": (1.21, 1.55, 0.79, 1.0),
-    "/natnet_ros/shelf/pose": (2.68, 2.72, 1.3657, 0.0),
+    "/natnet_ros/table/pose": (1.217, 1.529, 0.795, (-0.0018, -0.0009, -0.0142, 0.9999)),
+    "/natnet_ros/shelf/pose": (2.732, 2.403, 1.366, (-0.0337, -0.9991, -0.0009, -0.0250)),
 }
 
 

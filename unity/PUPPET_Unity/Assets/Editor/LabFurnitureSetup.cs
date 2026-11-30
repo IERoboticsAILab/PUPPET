@@ -128,6 +128,52 @@ public static class LabFurnitureSetup
                   $"(old bounds {b.min:F3}..{b.max:F3}); new bounds {nb.min:F3}..{nb.max:F3}; topic {topic}");
     }
 
+    // Gives the shelf model URP Lit metal materials instead of the plain colours embedded in the FBX
+    // (they rendered flat white). Safe to re-run:
+    //   Unity -batchmode -quit -projectPath . -executeMethod LabFurnitureSetup.ShelfMaterials
+    public static void ShelfMaterials()
+    {
+        const string dir = "Assets/LabModels/Materials";
+        if (!AssetDatabase.IsValidFolder(dir))
+            AssetDatabase.CreateFolder("Assets/LabModels", "Materials");
+        var lit = Shader.Find("Universal Render Pipeline/Lit");
+        if (lit == null)
+            throw new System.Exception("URP Lit shader not found");
+
+        Material Make(string name, Color c, float metallic, float smoothness)
+        {
+            var path = $"{dir}/{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(lit);
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.shader = lit;
+            m.SetColor("_BaseColor", c);
+            m.SetFloat("_Metallic", metallic);
+            m.SetFloat("_Smoothness", smoothness);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        // Galvanised sheet shelves, darker wire ladders, black feet.
+        var metal = Make("lab_shelf_metal", new Color(0.62f, 0.64f, 0.66f), 0.75f, 0.45f);
+        var frame = Make("lab_shelf_frame", new Color(0.22f, 0.23f, 0.25f), 0.85f, 0.55f);
+        var feet = Make("lab_shelf_feet", new Color(0.05f, 0.05f, 0.05f), 0f, 0.2f);
+        AssetDatabase.SaveAssets();
+
+        var importer = (ModelImporter)AssetImporter.GetAtPath(ShelfModel);
+        foreach (var src in AssetDatabase.LoadAllAssetsAtPath(ShelfModel).OfType<Material>())
+        {
+            var to = src.name.Contains("metal") ? metal : src.name.Contains("frame") ? frame : src.name.Contains("feet") ? feet : null;
+            if (to == null) { Debug.LogWarning($"[LabFurniture] shelf material '{src.name}' left as is"); continue; }
+            importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), src.name), to);
+            Debug.Log($"[LabFurniture] shelf material '{src.name}' -> {AssetDatabase.GetAssetPath(to)}");
+        }
+        importer.SaveAndReimport();
+    }
+
     // Builds the main scene for Quest under a dev app id, then restores the project's id and name.
     // URDF-Importer 0.5.2 marks its desktop assimp binaries "Any platform", so Android gets two
     // assimp.dll and the build fails. hardware/lab_models/build_quest_dev.sh moves them out of the
