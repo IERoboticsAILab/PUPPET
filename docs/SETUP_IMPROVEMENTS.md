@@ -176,10 +176,8 @@ afterwards appear only after switching central mocap off and back to ROS1. The r
 `mocap.launch` line needed a fix (roslaunch rejects `$(eval)` mixed with other substitutions).
 
 **Heading.** `pose_to_odom.py` publishes the heading relative to the start, the position in
-Motive's frame. With TIAGo starting at -178° (facing Motive's -x), driving forward moved the
-model backwards in the app. Workaround: park TIAGo facing +x; the status view shows the heading.
-Fix later: publish one consistent frame (absolute yaw, or positions rotated into the start
-frame), together with the app.
+Motive's frame (TIAGo started at -178°). The "park TIAGo facing +x" workaround written here on
+2026-11-28 was wrong: see "2026-11-30" below.
 
 **`./puppet up` waits at its questions.** No video and a dead A button meant `up` was still
 waiting at a question in its terminal, not that the app was broken.
@@ -187,3 +185,46 @@ waiting at a question in its terminal, not that the app was broken.
 **Keyboard driving.** Neither `key_teleop` nor `teleop_twist_keyboard` is installed on TIAGo.
 A 20-line script publishing `/mobile_base_controller/cmd_vel` from w/a/s/d was run from
 `/tmp`.
+
+## 2026-11-30: frame review of the app (Mahika's pxspatial)
+
+Read from `unity/PUPPET_Unity` (product "px spatialversion", Mahika's last change 2026-10-18),
+scene `MAIN PUPPET SCENE`. The older `unity/Assets` copy of `ArmCommander.cs` sends a
+different frame (forward, right, down) and is not what the APK runs.
+
+**Arm, two frame flips that together explain what Rodrigo saw on 2026-11-28 (hand forward →
+TIAGo back, hand up → TIAGo down):**
+1. *The Quest's axes.* `ArmCommander` sends the hand's offset since following started as
+   `(z, -x, y)` = forward, left, up, times 0.6, from `<XRController>{RightHand}/devicePosition`.
+   That position is in the Quest's tracking space, so the axes are fixed where the Quest's
+   forward was set, not where the operator faces. (The head is different: `HeadCommander`
+   sends rotation relative to the moment A is pressed.) Facing the other way flips forward/back
+   and left/right. The XR origin requests no tracking mode, so the Quest's default applies and
+   holding the Meta button recenters it.
+2. *The controller.* `arm_tp_controller` applies the start orientation twice (`R0·R0·d`). From
+   PAL's `offer`, `R0·R0` flips up/down and left/right. From Mahika's `extend` it is the identity.
+
+Facing backwards (1) and starting from `offer` (2) flip left/right twice, so it comes out right,
+while forward and up stay flipped: forward → back, up → down, which matches the report. Done:
+B plays `extend` (2026-11-28), and DEMO.md now says to recenter facing the way TIAGo faces,
+then press A. Still to confirm on the robot.
+
+**Wrist rotation is mirrored in the app.** The rotation is sent as `(qz, qx, qy, w)`. Matching
+the position's `(z, -x, y)` would need `(-qz, qx, -qy, w)`. Roll and yaw come out mirrored and
+pitch is right; from `extend` the controller's double rotation cancels, so that's what TIAGo
+does. Fix in the app, or flip the two signs in `arm_tp_controller` (needs a rebuild on TIAGo,
+not before the demo).
+
+**The base model in the app.** Two enabled scripts on the same `base_link` both set its pose
+every frame, and which wins is up to Unity:
+- `TiagoMocapFollower` (`/odom_mocap`): Motive x → Unity x, Motive y → Unity z, heading from
+  the relative yaw. The model faces Unity +z (laser and front casters at +z), so it drives the
+  right way only if TIAGo started facing Motive +y (90°), not +x.
+- `TiagoBaseOdomSubscriber` (`/mobile_base_controller/odom`, wheel odometry): ROS y → Unity
+  +x, which mirrors left and right, and is aligned on the first message. The model drives the
+  right way only if the wheel-odometry yaw at app start matches how the model was placed.
+
+So no start heading is right for both, and the status view's heading check (added 2026-11-28,
+asking for 0°) was removed: the heading is shown for information only. The fix is in the app:
+keep one script, with the standard mapping (Unity = (-y, z, x)) and absolute yaw.
+

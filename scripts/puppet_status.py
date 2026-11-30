@@ -111,9 +111,6 @@ def tail(window, lines=40):
 
 
 # ------------------------------------------------------------------ ROS facts
-HEADING_TOLERANCE = 20.0  # [deg] start heading the app still shows the right way round
-
-
 class Ros:
     def __init__(self):
         import rosgraph
@@ -267,13 +264,9 @@ def rows(ros, bg):
             add("fail", "Motive (gaia)", "%s does not answer" % E["MOTIVE_IP"], "gaia on? Same network?")
     for label, topic in (("OptiTrack base", E["BASE_TOPIC"]), ("OptiTrack puck", E["PUCK_TOPIC"])):
         hz = ros.rate(topic)
-        if hz > 0 and label == "OptiTrack base" and ros.heading is not None and abs(ros.heading) > HEADING_TOLERANCE:
-            # pose_to_odom.py zeroes the heading at start but keeps Motive's positions: the app
-            # shows driving the right way round only if TIAGo started facing Motive's +x.
-            add("wait", label, "%s %.0f Hz, heading %+.0f deg" % (topic, hz, ros.heading),
-                "TIAGo should face Motive's +x (0 deg), or driving shows backwards in the app: "
-                "./puppet down, turn TIAGo, ./puppet up")
-        elif hz > 0:
+        if hz > 0:
+            # The heading is shown for information only: the app's base model has no start
+            # heading that is right (docs/SETUP_IMPROVEMENTS.md, "2026-11-30").
             extra = ", heading %+.0f deg" % ros.heading if label == "OptiTrack base" and ros.heading is not None else ""
             add("ok", label, "%s %.0f Hz%s" % (topic, hz, extra), "")
         else:
