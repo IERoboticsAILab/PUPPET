@@ -46,6 +46,13 @@ Fixes for what pxspatial showed on the robot that day. pxspatial stays installed
 - **Audio is off** (`"audio": false` in `puppet_settings.json`, the default). TIAGo has no `audio_common_msgs`, so the endpoint rejected `/audio_out/audio` with "Unknown message class", and pxspatial got the same error. The mic permission prompt can still appear. Turning audio on needs `ros-noetic-audio-common` on TIAGo first.
 - **The table, shelf and puck weren't visible.** They are placed correctly relative to the robot. But with `"robotYawOffset": 90` (the rigid body's x axis is the robot's forward), today's layout put the shelf and puck inside the virtual room's back wall, and the table on the operator's spot. Measured from that session's rosbag (16 straight drives on wheel odometry), TIAGo's forward is the rigid body's yaw + 93° (its +y axis), so the offset is 90 − 93 = **−3**. It was pushed to the Quest's `puppet_settings.json` the same evening, and it's the default from the next build. The setting needs no rebuild (`unity/quest.sh edit`).
 
+**Third build, `ros1-22da186`**, after the second test (heading right, furniture slanted, view too close):
+- **Table and shelf headings.** Computed from that evening's quaternions, so that the table's long side is perpendicular to TIAGo's forward and the shelf's is parallel to it (Rodrigo's description of the layout). The yaw from `LabFurnitureSetup` (from the Y-up marker layout) was off by 25.3° for the table and 14.5° for the shelf. Settings: `tableYawOffset` −25.3 and `shelfYawOffset` −14.5 (Unity degrees; positive turns clockwise seen from above).
+- **Shelf** has URP Lit metal materials (`Assets/LabModels/Materials`, set by `LabFurnitureSetup.ShelfMaterials`).
+- **Operator view.** `viewLeft` 0.86, `viewBack` 1.0 and `viewUp` 0 m from TIAGo's start pose. The view is placed once at start and stays static in the room. Mahika's spot was 0.86 m left and 0.18 m ahead. The virtual back wall is about 1.3 m behind TIAGo, so `viewBack` can't go much past 1.2.
+
+All of these are in `puppet_settings.json` (`unity/quest.sh edit`) and need no rebuild.
+
 Check in the headset, robot clear, e-stop in hand:
 - [ ] The VR robot faces the same way as the real one relative to the table and shelf. If it's turned by a fixed angle, change `modelYawOffset` (90) on `base_link`'s `TiagoMocapFollower`. If the robot drives the wrong way, the rigid body's x axis isn't the robot's forward.
 - [ ] The table, shelf and puck are where they really are around the robot. The table and shelf can look turned by 180°; that's expected, because both look the same either way.
