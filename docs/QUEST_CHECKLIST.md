@@ -32,6 +32,19 @@ It writes `status.txt` and screenshots there. Unity sometimes crashes on exit af
 - Real ROS 2 message traffic: serialization of every type against `ROS-TCP-Endpoint main-ros2`.
 - The camera, odometry, mocap and audio topics on 25.01.
 
+## Demo build, 2026-11-30 (PUPPET ROS1, branch `unity-ros1-demo`)
+
+Fixes for what pxspatial showed on the robot that day. pxspatial stays installed as the fallback.
+
+- **Robot, puck, table, shelf** are placed from `/natnet_ros/umh_tiago_base/pose`, `/natnet_ros/umh_object_mahika/pose`, `/natnet_ros/table/pose` and `/natnet_ros/shelf/pose` through one shared frame (`MocapFrame`). The frame anchors on TIAGo's first pose, so the robot starts where it stands in the scene, and the rest is placed relative to it. Wheel odometry no longer moves the model.
+- **Wrist:** the orientation goes out as `(-qz, qx, -qy, w)`. This un-mirrors wrist roll and also yaw (turning the hand left or right about the vertical). Pitch is unchanged.
+- **Tested in Play mode** with `fake_endpoint.py --mocap`, which publishes the poses measured that day: the robot stays at its scene spot. Relative to the robot, the table is 1.30 m to its left, and the shelf and puck are about 1.3 m behind it, as in Motive. Not tested on the robot.
+
+Check in the headset, robot clear, e-stop in hand:
+- [ ] The VR robot faces the same way as the real one relative to the table and shelf. If it's turned by a fixed angle, change `modelYawOffset` (90) on `base_link`'s `TiagoMocapFollower`. If the robot drives the wrong way, the rigid body's x axis isn't the robot's forward.
+- [ ] The table, shelf and puck are where they really are around the robot. The table and shelf can look turned by 180°; that's expected, because both look the same either way.
+- [ ] Wrist: rotate the hand clockwise (seen from behind your hand), and the gripper turns clockwise too. Then turn the hand left and right, and tilt it up and down: the gripper follows each the same way.
+
 ## Checklist for the robot session
 
 Do these in order. Stop at the first one that fails and note what the headset says.
