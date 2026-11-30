@@ -3,7 +3,22 @@ guid: 1d2e55d877ec94c8598cd21c5a50968c
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: table_band
+    second: {fileID: 2100000, guid: e89a3f4f0f03c4118afa85445661ec52, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: table_castor
+    second: {fileID: 2100000, guid: 966237ec7f19141109be8f29260cdc7b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: table_white
+    second: {fileID: 2100000, guid: 7fce78b3c76f145508f980ca66816e0e, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

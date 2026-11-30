@@ -128,8 +128,8 @@ public static class LabFurnitureSetup
                   $"(old bounds {b.min:F3}..{b.max:F3}); new bounds {nb.min:F3}..{nb.max:F3}; topic {topic}");
     }
 
-    // Gives the shelf model URP Lit metal materials instead of the plain colours embedded in the FBX
-    // (they rendered flat white). Safe to re-run:
+    // Gives the table and shelf models URP Lit materials instead of the plain colours embedded in
+    // the FBX (they rendered flat white). Safe to re-run:
     //   Unity -batchmode -quit -projectPath . -executeMethod LabFurnitureSetup.ShelfMaterials
     public static void ShelfMaterials()
     {
@@ -163,13 +163,25 @@ public static class LabFurnitureSetup
         var feet = Make("lab_shelf_feet", new Color(0.05f, 0.05f, 0.05f), 0f, 0.2f);
         AssetDatabase.SaveAssets();
 
-        var importer = (ModelImporter)AssetImporter.GetAtPath(ShelfModel);
-        foreach (var src in AssetDatabase.LoadAllAssetsAtPath(ShelfModel).OfType<Material>())
+        // Table: off-white top and legs, a clearly darker grey edge band (as on the real table).
+        var top = Make("lab_table_top", new Color(0.86f, 0.85f, 0.81f), 0f, 0.35f);
+        var band = Make("lab_table_band", new Color(0.22f, 0.22f, 0.23f), 0f, 0.3f);
+        var castor = Make("lab_table_castor", new Color(0.05f, 0.05f, 0.05f), 0f, 0.2f);
+        AssetDatabase.SaveAssets();
+
+        Remap(ShelfModel, n => n.Contains("metal") ? metal : n.Contains("frame") ? frame : n.Contains("feet") ? feet : null);
+        Remap(TableModel, n => n.Contains("white") ? top : n.Contains("band") ? band : n.Contains("castor") ? castor : null);
+    }
+
+    static void Remap(string model, System.Func<string, Material> pick)
+    {
+        var importer = (ModelImporter)AssetImporter.GetAtPath(model);
+        foreach (var src in AssetDatabase.LoadAllAssetsAtPath(model).OfType<Material>())
         {
-            var to = src.name.Contains("metal") ? metal : src.name.Contains("frame") ? frame : src.name.Contains("feet") ? feet : null;
-            if (to == null) { Debug.LogWarning($"[LabFurniture] shelf material '{src.name}' left as is"); continue; }
+            var to = pick(src.name);
+            if (to == null) { Debug.LogWarning($"[LabFurniture] {model}: material '{src.name}' left as is"); continue; }
             importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), src.name), to);
-            Debug.Log($"[LabFurniture] shelf material '{src.name}' -> {AssetDatabase.GetAssetPath(to)}");
+            Debug.Log($"[LabFurniture] {model}: material '{src.name}' -> {AssetDatabase.GetAssetPath(to)}");
         }
         importer.SaveAndReimport();
     }

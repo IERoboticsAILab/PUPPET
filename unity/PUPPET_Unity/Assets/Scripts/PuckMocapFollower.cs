@@ -43,6 +43,12 @@ public class PuckMocapFollower : MonoBehaviour
     [SerializeField]
     private Vector3 rotationOffset = Vector3.zero;
 
+    [Tooltip("Height of the rigid body's marker above the bottom of the puck (m). Set from puppet_settings.json.")]
+    public float markerAboveBottom = 0.12f;
+
+    [Tooltip("Extra offset in the scene (m): x right, y up, z forward, as seen from TIAGo's start heading. Set from puppet_settings.json.")]
+    public Vector3 sceneOffset = Vector3.zero;
+
 
     private ROSConnection ros;
 
@@ -89,7 +95,10 @@ public class PuckMocapFollower : MonoBehaviour
             return;
 
         var targetRotation = frame.ToScene(mappedRot) * Quaternion.Euler(rotationOffset);
-        var targetPosition = frame.ToScene(mappedPos + mappedRot * positionOffset);
+        // The model is a box centred on its transform: put its bottom markerAboveBottom below the marker.
+        float halfHeight = transform.lossyScale.y * 0.5f;
+        var targetPosition = frame.ToScene(mappedPos + mappedRot * positionOffset)
+            + sceneOffset + Vector3.up * (halfHeight - markerAboveBottom);
 
         if (!placed)
         {

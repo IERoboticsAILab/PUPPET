@@ -41,9 +41,17 @@ namespace Puppet
         // Where the operator stands in VR (the XR Origin), in metres from TIAGo's start pose, along
         // its heading. Static in the room: it doesn't follow the robot. Mahika's scene had it 0.86 m
         // to the left and 0.18 m ahead; the back wall is about 1.3 m behind TIAGo.
-        public float viewLeft = 0.86f;
-        public float viewBack = 1.0f;
+        public float viewLeft = 0.4f;
+        public float viewBack = 0.6f;
         public float viewUp = 0f;
+        // Puck: its marker is 0.12 m above the surface it rests on (measured on the table and the
+        // shelf, 2026-11-30). The offset is in metres, as seen from TIAGo's start heading.
+        public float puckMarkerHeight = 0.12f;
+        public float puckOffsetRight = -0.02f;
+        public float puckOffsetUp = 0f;
+        public float puckOffsetForward = 0f;
+        // TIAGo's head looks this many degrees down when the operator looks straight ahead.
+        public float headPitchDown = 10f;
 
         public const string FileName = "puppet_settings.json";
         public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);

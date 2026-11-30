@@ -164,6 +164,15 @@ namespace Puppet
             }
             Debug.Log($"[PUPPET] Yaw offsets: robot {s.robotYawOffset}, table {s.tableYawOffset}, shelf {s.shelfYawOffset}");
 
+            foreach (var p in FindObjectsOfType<PuckMocapFollower>())
+            {
+                p.markerAboveBottom = s.puckMarkerHeight;
+                p.sceneOffset = new Vector3(s.puckOffsetRight, s.puckOffsetUp, s.puckOffsetForward);
+            }
+            foreach (var h in FindObjectsOfType<HeadCommander>())
+                h.restPitchDown = s.headPitchDown;
+            Debug.Log($"[PUPPET] Puck marker {s.puckMarkerHeight} m up, offset ({s.puckOffsetRight}, {s.puckOffsetUp}, {s.puckOffsetForward}); head rest pitch {s.headPitchDown} deg down");
+
             // Operator viewpoint, relative to TIAGo's start pose. The mocap frame anchors TIAGo at its
             // scene pose, so this is where it starts in VR too.
             var robot = FindObjectOfType<TiagoMocapFollower>();
