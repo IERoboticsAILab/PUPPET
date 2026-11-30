@@ -53,6 +53,12 @@ Fixes for what pxspatial showed on the robot that day. pxspatial stays installed
 
 All of these are in `puppet_settings.json` (`unity/quest.sh edit`) and need no rebuild.
 
+**Fourth build, `ros1-5a690b2`**, after the third test (tracking, driving and model fine):
+- **Puck.** The box's bottom sits `puckMarkerHeight` (0.12 m) below the marker. That was measured from the bag with the puck resting on the table (marker at 0.87, top at 0.75) and on the shelf (1.12, board at 0.99). `puckOffsetRight`, `puckOffsetUp` and `puckOffsetForward` (−0.02 / 0 / 0 m, as seen from TIAGo's start heading) adjust its position.
+- **Head.** `headPitchDown` (10°): when the operator looks straight ahead, TIAGo looks 10° down. It is composed on the head's own side, so it adds to tilt only. Sign: `head_tp_controller` sends `head_2 = −γ` from a Z-Y-X decomposition, a positive Unity x rotation looks down, and the URDF's `head_2` axis is −y, so negative is down. The `head_2` lower limit is −60° (soft −56°), so the operator saturates about 10° earlier when looking down. It only applies while head motion is on (A).
+- **View.** `viewLeft` 0.4, `viewBack` 0.6.
+- **Table.** Off-white top, dark grey edge band.
+
 Check in the headset, robot clear, e-stop in hand:
 - [ ] The VR robot faces the same way as the real one relative to the table and shelf. If it's turned by a fixed angle, change `modelYawOffset` (90) on `base_link`'s `TiagoMocapFollower`. If the robot drives the wrong way, the rigid body's x axis isn't the robot's forward.
 - [ ] The table, shelf and puck are where they really are around the robot. The table and shelf can look turned by 180°; that's expected, because both look the same either way.
