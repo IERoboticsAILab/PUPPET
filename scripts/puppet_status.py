@@ -256,7 +256,7 @@ def rows(ros, bg):
     if peers:
         add("ok", "Quest", "connected from %s" % ", ".join(peers), "")
     elif f.get("listen", "0") != "0":
-        add("wait", "Quest", "not connected", "Quest on the lab WiFi, then Library > Unknown Sources > pxspatial. Restart the app if it was open before telepresence started.")
+        add("wait", "Quest", "not connected", "Quest on the lab WiFi, then Library > Unknown Sources > PUPPET ROS1 (pxspatial is the fallback). Restart the app if it was open before telepresence started.")
 
     # OptiTrack
     if E.get("MOTIVE_IP") and E.get("MOCAP_SOURCE") == "motive":

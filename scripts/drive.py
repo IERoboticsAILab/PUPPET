@@ -3,10 +3,12 @@
 
 Hold w / s to drive forward / back, a / d to turn. TIAGo moves only while a key is held: it
 stops HOLD seconds after the last key press (the terminal's key repeat keeps it going). Space
-stops, q or Ctrl+C stops and quits. Not an emergency stop: keep the e-stop within reach.
+stops, q or Ctrl+C stops and quits. h stops and asks to move the arm to 'home' (./puppet home).
+Not an emergency stop: keep the e-stop within reach.
 """
 import os
 import select
+import subprocess
 import sys
 import termios
 import time
@@ -43,16 +45,29 @@ def main():
         termios.tcflush(sys.stdin, termios.TCIFLUSH)  # drop keys typed while starting up
         tty.setcbreak(sys.stdin)
     print("Hold w/s to drive forward/back, a/d to turn (%.2f m/s, %.2f rad/s)." % (SPEED, TURN))
-    print("Let go to stop. Space stops, q quits. Not an e-stop: keep the red button within reach.")
+    print("Let go to stop. Space stops, h: arm home, q quits. Not an e-stop: keep the red button within reach.")
     cmd, last = (0.0, 0.0), 0.0
     shown = None
     try:
         while not rospy.is_shutdown():
             r, _, _ = select.select([sys.stdin], [], [], 1.0 / RATE)
             if r:
-                k = sys.stdin.read(1)
+                # os.read, not sys.stdin.read: no read-ahead, so ./puppet home gets its own answer
+                k = os.read(sys.stdin.fileno(), 1).decode(errors="ignore")
                 if k in ("q", ""):  # "" = end of input
                     break
+                if k.lower() == "h":
+                    pub.publish(twist(0.0, 0.0))
+                    if tty_in:
+                        termios.tcsetattr(sys.stdin, termios.TCSADRAIN, old)
+                    print("\r  stopped  ")
+                    subprocess.call([os.path.join(os.environ.get("PUPPET_ROOT", "."), "puppet"), "home"])
+                    if tty_in:
+                        termios.tcflush(sys.stdin, termios.TCIFLUSH)
+                        tty.setcbreak(sys.stdin)
+                    print("Driving again: w/s/a/d, h: arm home, q quits.")
+                    cmd, last, shown = (0.0, 0.0), 0.0, None
+                    continue
                 cmd, last = KEYS.get(k.lower(), (0.0, 0.0)), time.time()
             if time.time() - last > HOLD:
                 cmd = (0.0, 0.0)
