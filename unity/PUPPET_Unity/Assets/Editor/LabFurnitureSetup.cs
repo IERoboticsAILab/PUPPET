@@ -73,12 +73,11 @@ public static class LabFurnitureSetup
     public static void Apply()
     {
         var scene = EditorSceneManager.OpenScene(ScenePath);
-        var tiago = Object.FindObjectsOfType<TiagoMocapFollower>(true)
-            .FirstOrDefault(f => f.enabled && f.gameObject.activeInHierarchy);
-        Debug.Log($"[LabFurniture] TIAGo follower: {(tiago ? PathOf(tiago.transform) : "none")}");
+        var frame = Object.FindObjectOfType<MocapFrame>(true);
+        Debug.Log($"[LabFurniture] Mocap frame: {(frame ? PathOf(frame.transform) : "none (found at run time)")}");
 
-        Swap("escritorio", "Table (tracked)", TableModel, "/natnet_ros/table/pose", TableLocalPos, TableLocalYaw, tiago);
-        Swap("Shelf", "Shelf (tracked)", ShelfModel, "/natnet_ros/shelf/pose", ShelfLocalPos, ShelfLocalYaw, tiago);
+        Swap("escritorio", "Table (tracked)", TableModel, "/natnet_ros/table/pose", TableLocalPos, TableLocalYaw, frame);
+        Swap("Shelf", "Shelf (tracked)", ShelfModel, "/natnet_ros/shelf/pose", ShelfLocalPos, ShelfLocalYaw, frame);
 
         EditorSceneManager.MarkSceneDirty(scene);
         if (!EditorSceneManager.SaveScene(scene))
@@ -87,7 +86,7 @@ public static class LabFurnitureSetup
     }
 
     static void Swap(string oldKey, string name, string modelPath, string topic, Vector3 localPos, float localYaw,
-                     TiagoMocapFollower tiago)
+                     MocapFrame frame)
     {
         var old = OldFurniture(oldKey);
         if (old.Count == 0)
@@ -112,8 +111,7 @@ public static class LabFurnitureSetup
         var anchor = new GameObject(name);
         var tracked = anchor.AddComponent<TrackedFurniture>();
         tracked.topicName = topic;
-        tracked.tiago = tiago;
-        tracked.floorHeight = FloorY;
+        tracked.frame = frame;
 
         model.transform.SetParent(anchor.transform, false);
         model.transform.localPosition = localPos;
@@ -128,6 +126,64 @@ public static class LabFurnitureSetup
         var nb = WorldBounds(model);
         Debug.Log($"[LabFurniture] {name}: replaced {string.Join(", ", old.Select(g => PathOf(g.transform)))} " +
                   $"(old bounds {b.min:F3}..{b.max:F3}); new bounds {nb.min:F3}..{nb.max:F3}; topic {topic}");
+    }
+
+    // Gives the table and shelf models URP Lit materials instead of the plain colours embedded in
+    // the FBX (they rendered flat white). Safe to re-run:
+    //   Unity -batchmode -quit -projectPath . -executeMethod LabFurnitureSetup.ShelfMaterials
+    public static void ShelfMaterials()
+    {
+        const string dir = "Assets/LabModels/Materials";
+        if (!AssetDatabase.IsValidFolder(dir))
+            AssetDatabase.CreateFolder("Assets/LabModels", "Materials");
+        var lit = Shader.Find("Universal Render Pipeline/Lit");
+        if (lit == null)
+            throw new System.Exception("URP Lit shader not found");
+
+        Material Make(string name, Color c, float metallic, float smoothness)
+        {
+            var path = $"{dir}/{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(lit);
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.shader = lit;
+            m.SetColor("_BaseColor", c);
+            m.SetFloat("_Metallic", metallic);
+            m.SetFloat("_Smoothness", smoothness);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        // Galvanised sheet shelves, darker wire ladders, black feet.
+        var metal = Make("lab_shelf_metal", new Color(0.62f, 0.64f, 0.66f), 0.75f, 0.45f);
+        var frame = Make("lab_shelf_frame", new Color(0.22f, 0.23f, 0.25f), 0.85f, 0.55f);
+        var feet = Make("lab_shelf_feet", new Color(0.05f, 0.05f, 0.05f), 0f, 0.2f);
+        AssetDatabase.SaveAssets();
+
+        // Table: off-white top and legs, a clearly darker grey edge band (as on the real table).
+        var top = Make("lab_table_top", new Color(0.86f, 0.85f, 0.81f), 0f, 0.35f);
+        var band = Make("lab_table_band", new Color(0.22f, 0.22f, 0.23f), 0f, 0.3f);
+        var castor = Make("lab_table_castor", new Color(0.05f, 0.05f, 0.05f), 0f, 0.2f);
+        AssetDatabase.SaveAssets();
+
+        Remap(ShelfModel, n => n.Contains("metal") ? metal : n.Contains("frame") ? frame : n.Contains("feet") ? feet : null);
+        Remap(TableModel, n => n.Contains("white") ? top : n.Contains("band") ? band : n.Contains("castor") ? castor : null);
+    }
+
+    static void Remap(string model, System.Func<string, Material> pick)
+    {
+        var importer = (ModelImporter)AssetImporter.GetAtPath(model);
+        foreach (var src in AssetDatabase.LoadAllAssetsAtPath(model).OfType<Material>())
+        {
+            var to = pick(src.name);
+            if (to == null) { Debug.LogWarning($"[LabFurniture] {model}: material '{src.name}' left as is"); continue; }
+            importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), src.name), to);
+            Debug.Log($"[LabFurniture] {model}: material '{src.name}' -> {AssetDatabase.GetAssetPath(to)}");
+        }
+        importer.SaveAndReimport();
     }
 
     // Builds the main scene for Quest under a dev app id, then restores the project's id and name.

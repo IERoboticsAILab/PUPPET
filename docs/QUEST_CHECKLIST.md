@@ -32,6 +32,38 @@ It writes `status.txt` and screenshots there. Unity sometimes crashes on exit af
 - Real ROS 2 message traffic: serialization of every type against `ROS-TCP-Endpoint main-ros2`.
 - The camera, odometry, mocap and audio topics on 25.01.
 
+## Demo build, 2026-11-30 (PUPPET ROS1, branch `unity-ros1-demo`)
+
+Fixes for what pxspatial showed on the robot that day. pxspatial stays installed as the fallback.
+
+- **Robot, puck, table, shelf** are placed from `/natnet_ros/umh_tiago_base/pose`, `/natnet_ros/umh_object_mahika/pose`, `/natnet_ros/table/pose` and `/natnet_ros/shelf/pose` through one shared frame (`MocapFrame`). The frame anchors on TIAGo's first pose, so the robot starts where it stands in the scene, and the rest is placed relative to it. Wheel odometry no longer moves the model.
+- **Wrist:** the orientation goes out as `(-qz, qx, -qy, w)`. This un-mirrors wrist roll and also yaw (turning the hand left or right about the vertical). Pitch is unchanged.
+- **Tested in Play mode** with `fake_endpoint.py --mocap`, which publishes the poses measured that day: the robot stays at its scene spot. Relative to the robot, the table is 1.30 m to its left, and the shelf and puck are about 1.3 m behind it, as in Motive. Not tested on the robot.
+
+**Second build, `ros1-6c2212d`**, after Rodrigo's first test on the robot:
+- **Everything was white.** The project's images had never been committed after it moved into `unity/PUPPET_Unity`: 235 `.meta` files and 0 images. The 174 that are in git history are restored from LFS with the same GUIDs. The wall, shelf and floor textures come from Poly Haven via `unity/tools/fetch_textures.sh`, which `build_quest.sh` runs. The cola can and unused TextMesh Pro / Standard Assets examples are still missing.
+- **The robot model shook.** The follower read back `base_link`'s transform, which physics also writes, because `base_link` is an articulation root. It now smooths its own pose and moves the root with `ArticulationBody.TeleportRoot`.
+- **Audio is off** (`"audio": false` in `puppet_settings.json`, the default). TIAGo has no `audio_common_msgs`, so the endpoint rejected `/audio_out/audio` with "Unknown message class", and pxspatial got the same error. The mic permission prompt can still appear. Turning audio on needs `ros-noetic-audio-common` on TIAGo first.
+- **The table, shelf and puck weren't visible.** They are placed correctly relative to the robot. But with `"robotYawOffset": 90` (the rigid body's x axis is the robot's forward), today's layout put the shelf and puck inside the virtual room's back wall, and the table on the operator's spot. Measured from that session's rosbag (16 straight drives on wheel odometry), TIAGo's forward is the rigid body's yaw + 93° (its +y axis), so the offset is 90 − 93 = **−3**. It was pushed to the Quest's `puppet_settings.json` the same evening, and it's the default from the next build. The setting needs no rebuild (`unity/quest.sh edit`).
+
+**Third build, `ros1-22da186`**, after the second test (heading right, furniture slanted, view too close):
+- **Table and shelf headings.** Computed from that evening's quaternions, so that the table's long side is perpendicular to TIAGo's forward and the shelf's is parallel to it (Rodrigo's description of the layout). The yaw from `LabFurnitureSetup` (from the Y-up marker layout) was off by 25.3° for the table and 14.5° for the shelf. Settings: `tableYawOffset` −25.3 and `shelfYawOffset` −14.5 (Unity degrees; positive turns clockwise seen from above).
+- **Shelf** has URP Lit metal materials (`Assets/LabModels/Materials`, set by `LabFurnitureSetup.ShelfMaterials`).
+- **Operator view.** `viewLeft` 0.86, `viewBack` 1.0 and `viewUp` 0 m from TIAGo's start pose. The view is placed once at start and stays static in the room. Mahika's spot was 0.86 m left and 0.18 m ahead. The virtual back wall is about 1.3 m behind TIAGo, so `viewBack` can't go much past 1.2.
+
+All of these are in `puppet_settings.json` (`unity/quest.sh edit`) and need no rebuild.
+
+**Fourth build, `ros1-5a690b2`**, after the third test (tracking, driving and model fine):
+- **Puck.** The box's bottom sits `puckMarkerHeight` (0.12 m) below the marker. That was measured from the bag with the puck resting on the table (marker at 0.87, top at 0.75) and on the shelf (1.12, board at 0.99). `puckOffsetRight`, `puckOffsetUp` and `puckOffsetForward` (−0.02 / 0 / 0 m, as seen from TIAGo's start heading) adjust its position.
+- **Head.** `headPitchDown` (10°): when the operator looks straight ahead, TIAGo looks 10° down. It is composed on the head's own side, so it adds to tilt only. Sign: `head_tp_controller` sends `head_2 = −γ` from a Z-Y-X decomposition, a positive Unity x rotation looks down, and the URDF's `head_2` axis is −y, so negative is down. The `head_2` lower limit is −60° (soft −56°), so the operator saturates about 10° earlier when looking down. It only applies while head motion is on (A).
+- **View.** `viewLeft` 0.4, `viewBack` 0.6.
+- **Table.** Off-white top, dark grey edge band.
+
+Check in the headset, robot clear, e-stop in hand:
+- [ ] The VR robot faces the same way as the real one relative to the table and shelf. If it's turned by a fixed angle, change `modelYawOffset` (90) on `base_link`'s `TiagoMocapFollower`. If the robot drives the wrong way, the rigid body's x axis isn't the robot's forward.
+- [ ] The table, shelf and puck are where they really are around the robot. The table and shelf can look turned by 180°; that's expected, because both look the same either way.
+- [ ] Wrist: rotate the hand clockwise (seen from behind your hand), and the gripper turns clockwise too. Then turn the hand left and right, and tilt it up and down: the gripper follows each the same way.
+
 ## Checklist for the robot session
 
 Do these in order. Stop at the first one that fails and note what the headset says.

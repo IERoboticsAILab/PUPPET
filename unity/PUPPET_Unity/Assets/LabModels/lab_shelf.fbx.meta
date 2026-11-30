@@ -3,7 +3,22 @@ guid: f97dd60accbc649c0bb9177077330177
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: shelf_feet
+    second: {fileID: 2100000, guid: 2f038fa9da39644c990b6be74f22d9d9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: shelf_frame
+    second: {fileID: 2100000, guid: 9dfbfe910bb344670b5d3b769c741e01, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: shelf_metal
+    second: {fileID: 2100000, guid: c2f6341acc1c341cb9621730b4660bc6, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

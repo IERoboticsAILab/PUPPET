@@ -56,3 +56,11 @@ sysinfo.txt
 *.bag
 *.bag.active
 *.db3
+
+# Poly Haven textures, downloaded by unity/tools/fetch_textures.sh (about 110 MB, EXR isn't in LFS)
+unity/PUPPET_Unity/Assets/Materials/painted_concrete_02_4k.blend/textures/*_4k.*
+!unity/PUPPET_Unity/Assets/Materials/painted_concrete_02_4k.blend/textures/*.meta
+unity/PUPPET_Unity/Assets/plastered_wall_04_4k.blend/textures/*_4k.*
+!unity/PUPPET_Unity/Assets/plastered_wall_04_4k.blend/textures/*.meta
+unity/PUPPET_Unity/Assets/plastered_wall_04_4k 1.blend/textures/*_4k.*
+!unity/PUPPET_Unity/Assets/plastered_wall_04_4k 1.blend/textures/*.meta

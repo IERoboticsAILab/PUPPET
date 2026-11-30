@@ -77,8 +77,13 @@ Both pieces look the same turned 180°, so a yaw that is off by exactly 180° do
 **In `MAIN PUPPET SCENE`:**
 - `Table (tracked)` and `Shelf (tracked)` replace the old desk and shelf. The old pieces are still in the scene, switched off.
 - Until the first pose arrives, they stand where the old pieces stood.
-- They take the horizontal mocap offset from TIAGo's enabled `TiagoMocapFollower`, on `base_link`, so they line up with the robot.
-- Their height comes from Motive (floor at z = 0) plus `floorHeight`, which is 0 because the scene floor is at y = 0. TIAGo's own offset isn't used for height because `base_link` sits 9.9 cm above the floor.
+- TIAGo, the puck and both pieces are placed through one shared frame, `Mocap frame (OptiTrack origin)` (`MocapFrame.cs`), so they sit right relative to each other (changed 2026-11-30, see [QUEST_CHECKLIST.md](QUEST_CHECKLIST.md)):
+  - TIAGo: `/natnet_ros/umh_tiago_base/pose` on `base_link`. The model faces Unity +z and ROS x maps to Unity x, so it's turned 90°: a Motive yaw ψ shows as Unity yaw 90° − ψ in the frame. It keeps its scene height on the floor (the marker is about 1.2 m up).
+  - Puck: `/natnet_ros/umh_object_mahika/pose`, absolute.
+  - Table, shelf: as above.
+- The frame moves once, on TIAGo's first pose, so that TIAGo appears where and facing the way it stands in the scene. The operator's view of the robot starts as before, and the rest is placed relative to it. If TIAGo's pose doesn't arrive within 3 s of another object's, the frame stays where it is in the scene (set up by `Assets/Editor/MocapFrameSetup.cs` from TIAGo's real pose on 2026-11-30).
+- Heights come from Motive (floor at z = 0): the frame sits on the scene floor, y = 0.
+- `TiagoBaseOdomSubscriber` (wheel odometry) is disabled: it also set `base_link`'s pose, mirrored.
 
 `Assets/Editor/LabFurnitureSetup.cs` sets this up again (`Apply`, safe to re-run). It also builds a Quest APK under a separate app id, `com.ProjectX.pxspatialversion.dev` ("PUPPET dev"), so it installs next to the lab's APK. Run `hardware/lab_models/build_quest_dev.sh`; the APK goes to `unity/PUPPET_Unity/Builds/PUPPET-dev.apk`. The script moves URDF-Importer's desktop `assimp` libraries out of the package cache for the build, because Android otherwise finds two `assimp.dll` and fails.
 

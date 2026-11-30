@@ -1,12 +1,20 @@
 using UnityEngine;
 using Unity.Robotics.ROSTCPConnector;
-using RosMessageTypes.Nav;
+using RosMessageTypes.Geometry;
 
+// Places the puck from its OptiTrack rigid body, through the shared MocapFrame (like TIAGo, the
+// table and the shelf), so it sits where it really is relative to them. While TIAGo holds it, it
+// follows the gripper instead.
 public class PuckMocapFollower : MonoBehaviour
 {
     [Header("ROS")]
     [SerializeField]
-    private string topicName = "/puck_mocap";
+    private string topicName = "/natnet_ros/umh_object_mahika/pose";
+
+    [Header("Frame")]
+    [Tooltip("Shared OptiTrack frame. Found in the scene when empty.")]
+    [SerializeField]
+    private MocapFrame frame;
 
     [Header("Gripper")]
     [Tooltip("Transform at the CENTER between TIAGo's gripper fingers.")]
@@ -28,31 +36,27 @@ public class PuckMocapFollower : MonoBehaviour
     private float rotationSmoothSpeed = 10f;
 
     [Header("Mocap adjustment")]
-    [Tooltip("Offset from UMH rigid-body origin to the actual center of the object.")]
+    [Tooltip("Offset from the rigid body's pivot to the centre of the object, in the rigid body's frame (Unity axes).")]
     [SerializeField]
     private Vector3 positionOffset = Vector3.zero;
 
     [SerializeField]
     private Vector3 rotationOffset = Vector3.zero;
 
+    [Tooltip("Height of the rigid body's marker above the bottom of the puck (m). Set from puppet_settings.json.")]
+    public float markerAboveBottom = 0.12f;
+
+    [Tooltip("Extra offset in the scene (m): x right, y up, z forward, as seen from TIAGo's start heading. Set from puppet_settings.json.")]
+    public Vector3 sceneOffset = Vector3.zero;
+
 
     private ROSConnection ros;
 
-    private Vector3 targetPosition;
-    private Quaternion targetRotation;
-
-    private Vector3 latestRosPosition;
-    private Quaternion latestRosRotation;
-
-    // Reference used to map ROS movement into Unity
-    private Vector3 referenceRosPosition;
-    private Quaternion referenceRosRotation;
-
-    private Vector3 referenceUnityPosition;
-    private Quaternion referenceUnityRotation;
-
-    private bool initialized = false;
-    private bool hasTargetPose = false;
+    private Vector3 mappedPos;
+    private Quaternion mappedRot;
+    private bool havePose = false;
+    private bool placed = false;
+    private float firstPoseTime;
 
     // TRUE while TIAGo is holding the object
     private bool isHeld = false;
@@ -60,15 +64,17 @@ public class PuckMocapFollower : MonoBehaviour
 
     private void Start()
     {
-        targetPosition = transform.position;
-        targetRotation = transform.rotation;
+        if (frame == null)
+            frame = MocapFrame.Find();
+        if (frame == null)
+        {
+            Debug.LogError("[PuckMocapFollower] No MocapFrame in the scene; the puck will not follow mocap.");
+            enabled = false;
+            return;
+        }
 
         ros = ROSConnection.GetOrCreateInstance();
-
-        ros.Subscribe<OdometryMsg>(
-            topicName,
-            ReceivePuckPose
-        );
+        ros.Subscribe<PoseStampedMsg>(topicName, ReceivePuckPose);
 
         Debug.Log("Puck subscribed to: " + topicName);
     }
@@ -76,181 +82,57 @@ public class PuckMocapFollower : MonoBehaviour
 
     private void Update()
     {
-        /*
-         * ----------------------------------------------------
-         * OBJECT CURRENTLY HELD
-         * ----------------------------------------------------
-         *
-         * Do NOT use OptiTrack while gripping.
-         *
-         * The virtual cube follows the virtual gripper exactly.
-         */
+        // Held: do NOT use OptiTrack; the virtual puck follows the virtual gripper.
         if (isHeld)
         {
             if (gripperHoldPoint != null)
-            {
                 transform.position = gripperHoldPoint.position;
-
-                // Optional:
-                // Uncomment if you want the object orientation
-                // locked to the gripper as well.
-                //
-                // transform.rotation = gripperHoldPoint.rotation;
-            }
-
             return;
         }
 
-
-        /*
-         * ----------------------------------------------------
-         * OBJECT FREE
-         * ----------------------------------------------------
-         *
-         * Follow OptiTrack normally.
-         */
-        if (!hasTargetPose)
+        // Free: follow OptiTrack.
+        if (!havePose || !frame.ReadyFor(firstPoseTime))
             return;
 
+        var targetRotation = frame.ToScene(mappedRot) * Quaternion.Euler(rotationOffset);
+        // The model is a box centred on its transform: put its bottom markerAboveBottom below the marker.
+        float halfHeight = transform.lossyScale.y * 0.5f;
+        var targetPosition = frame.ToScene(mappedPos + mappedRot * positionOffset)
+            + sceneOffset + Vector3.up * (halfHeight - markerAboveBottom);
 
-        float positionLerpFactor =
-            1f - Mathf.Exp(
-                -positionSmoothSpeed * Time.deltaTime
-            );
-
-        float rotationLerpFactor =
-            1f - Mathf.Exp(
-                -rotationSmoothSpeed * Time.deltaTime
-            );
-
+        if (!placed)
+        {
+            if (followPosition) transform.position = targetPosition;
+            if (followRotation) transform.rotation = targetRotation;
+            placed = true;
+            return;
+        }
 
         if (followPosition)
         {
-            transform.position = Vector3.Lerp(
-                transform.position,
-                targetPosition,
-                positionLerpFactor
-            );
+            float k = 1f - Mathf.Exp(-positionSmoothSpeed * Time.deltaTime);
+            transform.position = Vector3.Lerp(transform.position, targetPosition, k);
         }
-
 
         if (followRotation)
         {
-            transform.rotation = Quaternion.Slerp(
-                transform.rotation,
-                targetRotation,
-                rotationLerpFactor
-            );
+            float k = 1f - Mathf.Exp(-rotationSmoothSpeed * Time.deltaTime);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, k);
         }
     }
 
 
-    private void ReceivePuckPose(OdometryMsg msg)
+    private void ReceivePuckPose(PoseStampedMsg msg)
     {
-        /*
-         * ROS -> Unity coordinate conversion
-         */
-        Vector3 mappedPosition = new Vector3(
-            (float)msg.pose.pose.position.x,
-            (float)msg.pose.pose.position.z,
-            (float)msg.pose.pose.position.y
-        );
-
-
-        Quaternion mappedRotation = new Quaternion(
-            (float)-msg.pose.pose.orientation.y,
-            (float)msg.pose.pose.orientation.z,
-            (float)msg.pose.pose.orientation.x,
-            (float)msg.pose.pose.orientation.w
-        );
-
-        mappedRotation =
-            Quaternion.Normalize(mappedRotation);
-
-
-        latestRosPosition = mappedPosition;
-        latestRosRotation = mappedRotation;
-
-
-        /*
-         * First mocap measurement establishes the reference.
-         */
-        if (!initialized)
-        {
-            ReanchorMocap();
-
-            initialized = true;
-            hasTargetPose = true;
-
-            Debug.Log(
-                "Puck mocap reference initialized."
-            );
-
-            return;
-        }
-
-
-        /*
-         * If the cube is in the gripper, keep receiving
-         * mocap data but DO NOT use it to move the cube.
-         */
-        if (isHeld)
-            return;
-
-
-        Quaternion relativeRotation =
-            mappedRotation *
-            Quaternion.Inverse(referenceRosRotation);
-
-
-        /*
-         * Translation of the UMH since our reference point.
-         */
-        Vector3 relativePosition =
-            mappedPosition -
-            referenceRosPosition;
-
-
-        /*
-         * Offset compensation.
-         *
-         * Important because the UMH is not mounted exactly
-         * at the object's center.
-         */
-        Vector3 initialOffset =
-            referenceRosRotation *
-            positionOffset;
-
-        Vector3 currentOffset =
-            mappedRotation *
-            positionOffset;
-
-        Vector3 offsetChange =
-            currentOffset -
-            initialOffset;
-
-
-        targetPosition =
-            referenceUnityPosition +
-            relativePosition +
-            offsetChange;
-
-
-        targetRotation =
-            relativeRotation *
-            referenceUnityRotation *
-            Quaternion.Euler(rotationOffset);
-
-
-        hasTargetPose = true;
+        mappedPos = MocapFrame.MapPosition(msg.pose.position);
+        mappedRot = MocapFrame.MapRotation(msg.pose.orientation);
+        if (!havePose)
+            firstPoseTime = Time.time;
+        havePose = true;
     }
 
 
-    /*
-     * ========================================================
-     * CALL THIS WHEN THE GRIPPER CLOSES ON THE PUCK
-     * ========================================================
-     */
+    // CALL THIS WHEN THE GRIPPER CLOSES ON THE PUCK
     public void GrabObject()
     {
         if (isHeld)
@@ -262,65 +144,16 @@ public class PuckMocapFollower : MonoBehaviour
     }
 
 
-    /*
-     * ========================================================
-     * CALL THIS WHEN THE GRIPPER OPENS
-     * ========================================================
-     */
+    // CALL THIS WHEN THE GRIPPER OPENS
     public void ReleaseObject()
     {
         if (!isHeld)
             return;
 
-
-        /*
-         * Cube is already sitting at the gripperHoldPoint
-         * because Update() has been moving it there.
-         *
-         * Therefore THIS exact pose becomes the released pose.
-         */
+        // The real puck is where the real gripper let go, so mocap is right again: glide back to it.
         isHeld = false;
 
-
-        /*
-         * Critical:
-         *
-         * Re-anchor mocap HERE.
-         *
-         * Without this, mocap would immediately try to pull
-         * the cube back toward its old coordinate mapping,
-         * causing the sideways snap you are currently seeing.
-         */
-        ReanchorMocap();
-
-
-        targetPosition = transform.position;
-        targetRotation = transform.rotation;
-
-
-        Debug.Log(
-            "PUCK RELEASED - mocap re-anchored at release position"
-        );
-    }
-
-
-    /*
-     * Create a new relationship between the current physical
-     * OptiTrack pose and the current Unity pose.
-     */
-    private void ReanchorMocap()
-    {
-        referenceRosPosition =
-            latestRosPosition;
-
-        referenceRosRotation =
-            latestRosRotation;
-
-        referenceUnityPosition =
-            transform.position;
-
-        referenceUnityRotation =
-            transform.rotation;
+        Debug.Log("PUCK RELEASED - following mocap again");
     }
 
 

@@ -31,6 +31,9 @@ if [ -e "$PROJECT/Temp/UnityLockfile" ] && lsof "$PROJECT/Temp/UnityLockfile" >/
   exit 1
 fi
 
+# The wall, shelf and floor textures aren't in git (see tools/fetch_textures.sh).
+"$(dirname "$0")/tools/fetch_textures.sh"
+
 NATIVE="$(ls -d "$PROJECT"/Library/PackageCache/com.unity.robotics.urdf-importer@*/Runtime/UnityMeshImporter/Plugins/AssimpNet/Native)"
 PARKED="$(mktemp -d)"
 restore() {

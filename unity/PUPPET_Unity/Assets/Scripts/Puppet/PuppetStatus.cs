@@ -122,6 +122,7 @@ namespace Puppet
                 settings.Save();
 
             ApplyTopicRemaps(BuiltInRemaps, settings.topicRemaps);
+            ApplySceneSettings(settings);
 
             ros = ROSConnection.GetOrCreateInstance();
             if (string.IsNullOrWhiteSpace(settings.robotIp))
@@ -143,6 +144,49 @@ namespace Puppet
             menuAction.AddBinding("<XRController>{LeftHand}/menuButton");
             menuAction.AddBinding("<Keyboard>/f2");
             menuAction.Enable();
+        }
+
+        // Runs after the scene's Awakes and before any Start, so disabled scripts never register.
+        static void ApplySceneSettings(PuppetSettings s)
+        {
+            if (!s.audio)
+            {
+                foreach (var a in FindObjectsOfType<AudioRecorder>()) a.enabled = false;
+                foreach (var a in FindObjectsOfType<AudioPlayer>()) a.enabled = false;
+                Debug.Log("[PUPPET] Audio off (puppet_settings.json \"audio\": false)");
+            }
+            foreach (var f in FindObjectsOfType<TiagoMocapFollower>())
+                f.modelYawOffset = s.robotYawOffset;
+            foreach (var f in FindObjectsOfType<TrackedFurniture>())
+            {
+                if (f.topicName.Contains("/table/")) f.yawOffset = s.tableYawOffset;
+                else if (f.topicName.Contains("/shelf/")) f.yawOffset = s.shelfYawOffset;
+            }
+            Debug.Log($"[PUPPET] Yaw offsets: robot {s.robotYawOffset}, table {s.tableYawOffset}, shelf {s.shelfYawOffset}");
+
+            foreach (var p in FindObjectsOfType<PuckMocapFollower>())
+            {
+                p.markerAboveBottom = s.puckMarkerHeight;
+                p.sceneOffset = new Vector3(s.puckOffsetRight, s.puckOffsetUp, s.puckOffsetForward);
+            }
+            foreach (var h in FindObjectsOfType<HeadCommander>())
+                h.restPitchDown = s.headPitchDown;
+            Debug.Log($"[PUPPET] Puck marker {s.puckMarkerHeight} m up, offset ({s.puckOffsetRight}, {s.puckOffsetUp}, {s.puckOffsetForward}); head rest pitch {s.headPitchDown} deg down");
+
+            // Operator viewpoint, relative to TIAGo's start pose. The mocap frame anchors TIAGo at its
+            // scene pose, so this is where it starts in VR too.
+            var robot = FindObjectOfType<TiagoMocapFollower>();
+            var origin = FindObjectOfType<Unity.XR.CoreUtils.XROrigin>();
+            if (robot != null && origin != null)
+            {
+                var t = robot.transform;
+                var fwd = Vector3.ProjectOnPlane(t.forward, Vector3.up).normalized;
+                var right = Vector3.Cross(Vector3.up, fwd);
+                var p = t.position - right * s.viewLeft - fwd * s.viewBack;
+                p.y = origin.transform.position.y + s.viewUp;
+                origin.transform.position = p;
+                Debug.Log($"[PUPPET] View: {s.viewLeft} m left, {s.viewBack} m back, {s.viewUp} m up of TIAGo; XR Origin at {p:F2}");
+            }
         }
 
         void OnDestroy()

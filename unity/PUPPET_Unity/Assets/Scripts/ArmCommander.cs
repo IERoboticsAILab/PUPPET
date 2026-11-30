@@ -357,7 +357,9 @@ public class ArmCommander : MonoBehaviour
             Puppet.RosHeader.Make(now, ++seq, "base_footprint"),
             new PoseMsg(
                 new PointMsg(currentPosition.z, -currentPosition.x, currentPosition.y),
-                new QuaternionMsg(currentOrientation.z, currentOrientation.x, currentOrientation.y, currentOrientation.w)
+                // Same axes as the position, plus the handedness flip (Unity is left-handed):
+                // (qz, qx, qy) mirrored wrist roll and yaw.
+                new QuaternionMsg(-currentOrientation.z, currentOrientation.x, -currentOrientation.y, currentOrientation.w)
             )
         ));
     }

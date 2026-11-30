@@ -26,6 +26,32 @@ namespace Puppet
         // fields named like topicName, serviceName or ...Topic on every script in the scene.
         public TopicRemap[] topicRemaps = new TopicRemap[0];
         public bool showStatus = true;
+        // Robot audio (AudioRecorder / AudioPlayer). Off: TIAGo has no audio_common_msgs, so the
+        // endpoint rejects the audio topics, and ./puppet runs telepresence with audio:=false.
+        public bool audio = false;
+        // Turns the robot model relative to its OptiTrack rigid body (Unity yaw = offset - body yaw).
+        // The model faces Unity +z, so 90 would mean the body's x axis is the robot's forward.
+        // -3: measured on 2026-11-30 from a rosbag (16 straight drives): forward = body yaw + 93.
+        public float robotYawOffset = -3f;
+        // Extra yaw for the table and shelf models (Unity degrees; +turns clockwise seen from above).
+        // Measured 2026-11-30: with these, the table's long side is perpendicular to TIAGo's forward
+        // and the shelf's parallel to it, as in the lab.
+        public float tableYawOffset = -25.3f;
+        public float shelfYawOffset = -14.5f;
+        // Where the operator stands in VR (the XR Origin), in metres from TIAGo's start pose, along
+        // its heading. Static in the room: it doesn't follow the robot. Mahika's scene had it 0.86 m
+        // to the left and 0.18 m ahead; the back wall is about 1.3 m behind TIAGo.
+        public float viewLeft = 0.4f;
+        public float viewBack = 0.6f;
+        public float viewUp = 0f;
+        // Puck: its marker is 0.12 m above the surface it rests on (measured on the table and the
+        // shelf, 2026-11-30). The offset is in metres, as seen from TIAGo's start heading.
+        public float puckMarkerHeight = 0.12f;
+        public float puckOffsetRight = -0.02f;
+        public float puckOffsetUp = 0f;
+        public float puckOffsetForward = 0f;
+        // TIAGo's head looks this many degrees down when the operator looks straight ahead.
+        public float headPitchDown = 10f;
 
         public const string FileName = "puppet_settings.json";
         public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
