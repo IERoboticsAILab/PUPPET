@@ -29,9 +29,10 @@ namespace Puppet
         // Robot audio (AudioRecorder / AudioPlayer). Off: TIAGo has no audio_common_msgs, so the
         // endpoint rejects the audio topics, and ./puppet runs telepresence with audio:=false.
         public bool audio = false;
-        // Turns the robot model relative to its OptiTrack rigid body: the model faces Unity +z, so
-        // 90 means the rigid body's x axis is the robot's forward, -90 that it points backwards.
-        public float robotYawOffset = 90f;
+        // Turns the robot model relative to its OptiTrack rigid body (Unity yaw = offset - body yaw).
+        // The model faces Unity +z, so 90 would mean the body's x axis is the robot's forward.
+        // -3: measured on 2026-11-30 from a rosbag (16 straight drives): forward = body yaw + 93.
+        public float robotYawOffset = -3f;
 
         public const string FileName = "puppet_settings.json";
         public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
