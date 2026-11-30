@@ -16,7 +16,7 @@ dev=""
 restore() {  # give the proximity sensor back, so the Quest sleeps again when taken off
   [[ -n "$dev" ]] && adb -s "$dev" shell am broadcast -a com.oculus.vrpowermanager.automation_disable >/dev/null 2>&1
 }
-trap 'echo; restore; exit 0' INT TERM
+trap 'echo; restore; exit 0' INT TERM HUP
 
 QUEST_IP=${QUEST_IP:-10.205.3.212}   # the lab Quest 2's address on the lab WiFi
 PORT=5555
