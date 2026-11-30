@@ -94,6 +94,11 @@ public static class PuppetStatusPlayTest
                     if (mb is TiagoMocapFollower || mb is PuckMocapFollower || mb is TrackedFurniture || mb is MocapFrame)
                         log.AppendLine($"[mocap] {mb.GetType().Name} '{mb.name}' pos={mb.transform.position:F2} yaw={mb.transform.eulerAngles.y:F1}");
                 Shot(Path.Combine(outDir, $"status_{at:F0}.png"));
+                if (Camera.main != null)
+                    log.AppendLine($"[camera] '{Camera.main.name}' pos={Camera.main.transform.position:F2} fwd={Camera.main.transform.forward:F2}");
+                var robot = Object.FindObjectOfType<TiagoMocapFollower>();
+                if (robot != null)
+                    Overhead(robot.transform.position, Path.Combine(outDir, $"overhead_{at:F0}.png"));
             }
             catch (System.Exception e)
             {
@@ -153,6 +158,36 @@ public static class PuppetStatusPlayTest
     }
 
     static string StripTags(string s) => System.Text.RegularExpressions.Regex.Replace(s, "<[^>]+>", "");
+
+    // Top-down view, 8 m across, centred on the robot (+z up in the image, +x right).
+    static void Overhead(Vector3 centre, string path)
+    {
+        var go = new GameObject("PuppetTestOverhead");
+        try
+        {
+            var cam = go.AddComponent<Camera>();
+            cam.orthographic = true;
+            cam.orthographicSize = 4f;
+            cam.transform.SetPositionAndRotation(centre + Vector3.up * 2.5f, Quaternion.Euler(90f, 0f, 0f));
+            cam.nearClipPlane = 0.01f;
+            cam.farClipPlane = 4f;  // floor-to-2.5 m slice: skips the ceiling
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Color.black;
+            var rt = new RenderTexture(1024, 1024, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            rt.Release();
+        }
+        finally { Object.DestroyImmediate(go); }
+    }
 
     static void Shot(string path)
     {

@@ -28,10 +28,15 @@ public class TiagoMocapFollower : MonoBehaviour
     private bool placed;
     private float firstPoseTime;
     private float sceneHeight;
+    private Vector3 smoothPos;
+    private Quaternion smoothRot;
+    private UnityEngine.ArticulationBody root;
 
     void Start()
     {
         sceneHeight = transform.position.y;
+        if (TryGetComponent<UnityEngine.ArticulationBody>(out var body) && body.isRoot)
+            root = body;
         if (frame == null)
             frame = MocapFrame.Find();
         if (frame == null)
@@ -65,16 +70,26 @@ public class TiagoMocapFollower : MonoBehaviour
         targetPos.y = sceneHeight;
         var targetRot = frame.ToScene(mappedRot);
 
+        // Smooth our own pose, never the one read back from the transform: base_link is the root
+        // of a 112-body articulation, and physics also writes its transform, so reading it back
+        // made the script and physics fight (the model shook).
         if (!placed || smoothing <= 0f)
         {
-            transform.SetPositionAndRotation(targetPos, targetRot);
+            smoothPos = targetPos;
+            smoothRot = targetRot;
             placed = true;
-            return;
         }
-        float t = 1f - Mathf.Exp(-smoothing * Time.deltaTime);
-        transform.SetPositionAndRotation(
-            Vector3.Lerp(transform.position, targetPos, t),
-            Quaternion.Slerp(transform.rotation, targetRot, t));
+        else
+        {
+            float t = 1f - Mathf.Exp(-smoothing * Time.deltaTime);
+            smoothPos = Vector3.Lerp(smoothPos, targetPos, t);
+            smoothRot = Quaternion.Slerp(smoothRot, targetRot, t);
+        }
+
+        if (root != null)
+            root.TeleportRoot(smoothPos, smoothRot);
+        else
+            transform.SetPositionAndRotation(smoothPos, smoothRot);
     }
 
     void OnDrawGizmos()

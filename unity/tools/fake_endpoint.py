@@ -31,8 +31,8 @@ def ros1_pose_stamped(seq: int, x, y, z, yaw_deg) -> bytes:
 # --mocap: rigid bodies at their real poses on 2026-11-30 (Motive, z-up): x, y, z, yaw.
 MOCAP = {
     "/natnet_ros/umh_tiago_base/pose": (1.30, 2.85, 1.20, -180.0),
-    "/natnet_ros/umh_object_mahika/pose": (2.57, 2.83, 0.80, 0.0),
-    "/natnet_ros/table/pose": (1.21, 1.55, 0.7995, 1.0),
+    "/natnet_ros/umh_object_mahika/pose": (2.57, 2.83, 0.62, 0.0),
+    "/natnet_ros/table/pose": (1.21, 1.55, 0.79, 1.0),
     "/natnet_ros/shelf/pose": (2.68, 2.72, 1.3657, 0.0),
 }
 

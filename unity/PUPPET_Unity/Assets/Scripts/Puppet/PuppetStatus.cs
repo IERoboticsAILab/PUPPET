@@ -122,6 +122,7 @@ namespace Puppet
                 settings.Save();
 
             ApplyTopicRemaps(BuiltInRemaps, settings.topicRemaps);
+            ApplySceneSettings(settings);
 
             ros = ROSConnection.GetOrCreateInstance();
             if (string.IsNullOrWhiteSpace(settings.robotIp))
@@ -143,6 +144,20 @@ namespace Puppet
             menuAction.AddBinding("<XRController>{LeftHand}/menuButton");
             menuAction.AddBinding("<Keyboard>/f2");
             menuAction.Enable();
+        }
+
+        // Runs after the scene's Awakes and before any Start, so disabled scripts never register.
+        static void ApplySceneSettings(PuppetSettings s)
+        {
+            if (!s.audio)
+            {
+                foreach (var a in FindObjectsOfType<AudioRecorder>()) a.enabled = false;
+                foreach (var a in FindObjectsOfType<AudioPlayer>()) a.enabled = false;
+                Debug.Log("[PUPPET] Audio off (puppet_settings.json \"audio\": false)");
+            }
+            foreach (var f in FindObjectsOfType<TiagoMocapFollower>())
+                f.modelYawOffset = s.robotYawOffset;
+            Debug.Log($"[PUPPET] Robot yaw offset {s.robotYawOffset}");
         }
 
         void OnDestroy()
