@@ -20,6 +20,23 @@ def ros1_empty_joint_state(seq: int) -> bytes:
     return header + struct.pack("<IIII", 0, 0, 0, 0)
 
 
+def ros1_pose_stamped(seq: int, x, y, z, yaw_deg) -> bytes:
+    import math
+    now = time.time()
+    h = math.radians(yaw_deg) / 2
+    header = struct.pack("<III", seq, int(now), int((now % 1) * 1e9)) + struct.pack("<I", 5) + b"world"
+    return header + struct.pack("<7d", x, y, z, 0.0, 0.0, math.sin(h), math.cos(h))
+
+
+# --mocap: rigid bodies at their real poses on 2026-11-30 (Motive, z-up): x, y, z, yaw.
+MOCAP = {
+    "/natnet_ros/umh_tiago_base/pose": (1.30, 2.85, 1.20, -180.0),
+    "/natnet_ros/umh_object_mahika/pose": (2.57, 2.83, 0.80, 0.0),
+    "/natnet_ros/table/pose": (1.21, 1.55, 0.7995, 1.0),
+    "/natnet_ros/shelf/pose": (2.68, 2.72, 1.3657, 0.0),
+}
+
+
 def recv_exact(conn, n):
     buf = b""
     while len(buf) < n:
@@ -48,6 +65,7 @@ def main():
     ap.add_argument("--protocol", default="ROS1")
     ap.add_argument("--port", type=int, default=10000)
     ap.add_argument("--joint-states", action="store_true")
+    ap.add_argument("--mocap", action="store_true", help="publish the OptiTrack poses in MOCAP (ROS 1 only)")
     ap.add_argument("--die-after", type=float, default=0)
     ap.add_argument("--error-after", type=float, default=0, help="send an __error sys command after N s")
     a = ap.parse_args()
@@ -79,7 +97,11 @@ def main():
                 if a.joint_states:
                     conn.sendall(frame("/joint_states", ros1_empty_joint_state(seq)))
                     seq += 1
-                else:
+                if a.mocap:
+                    for topic, pose in MOCAP.items():
+                        conn.sendall(frame(topic, ros1_pose_stamped(seq, *pose)))
+                    seq += 1
+                if not a.joint_states and not a.mocap:
                     conn.sendall(frame("", b""))  # keepalive
                 time.sleep(0.1)
         except Exception as e:

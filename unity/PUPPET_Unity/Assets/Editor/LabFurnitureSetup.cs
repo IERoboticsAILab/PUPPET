@@ -73,12 +73,11 @@ public static class LabFurnitureSetup
     public static void Apply()
     {
         var scene = EditorSceneManager.OpenScene(ScenePath);
-        var tiago = Object.FindObjectsOfType<TiagoMocapFollower>(true)
-            .FirstOrDefault(f => f.enabled && f.gameObject.activeInHierarchy);
-        Debug.Log($"[LabFurniture] TIAGo follower: {(tiago ? PathOf(tiago.transform) : "none")}");
+        var frame = Object.FindObjectOfType<MocapFrame>(true);
+        Debug.Log($"[LabFurniture] Mocap frame: {(frame ? PathOf(frame.transform) : "none (found at run time)")}");
 
-        Swap("escritorio", "Table (tracked)", TableModel, "/natnet_ros/table/pose", TableLocalPos, TableLocalYaw, tiago);
-        Swap("Shelf", "Shelf (tracked)", ShelfModel, "/natnet_ros/shelf/pose", ShelfLocalPos, ShelfLocalYaw, tiago);
+        Swap("escritorio", "Table (tracked)", TableModel, "/natnet_ros/table/pose", TableLocalPos, TableLocalYaw, frame);
+        Swap("Shelf", "Shelf (tracked)", ShelfModel, "/natnet_ros/shelf/pose", ShelfLocalPos, ShelfLocalYaw, frame);
 
         EditorSceneManager.MarkSceneDirty(scene);
         if (!EditorSceneManager.SaveScene(scene))
@@ -87,7 +86,7 @@ public static class LabFurnitureSetup
     }
 
     static void Swap(string oldKey, string name, string modelPath, string topic, Vector3 localPos, float localYaw,
-                     TiagoMocapFollower tiago)
+                     MocapFrame frame)
     {
         var old = OldFurniture(oldKey);
         if (old.Count == 0)
@@ -112,8 +111,7 @@ public static class LabFurnitureSetup
         var anchor = new GameObject(name);
         var tracked = anchor.AddComponent<TrackedFurniture>();
         tracked.topicName = topic;
-        tracked.tiago = tiago;
-        tracked.floorHeight = FloorY;
+        tracked.frame = frame;
 
         model.transform.SetParent(anchor.transform, false);
         model.transform.localPosition = localPos;

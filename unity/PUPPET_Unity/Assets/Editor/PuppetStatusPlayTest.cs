@@ -90,6 +90,9 @@ public static class PuppetStatusPlayTest
                 var st = Puppet.PuppetStatus.Instance;
                 var text = st != null ? st.CurrentTextForTests : "(no PuppetStatus instance)";
                 log.AppendLine($"--- t={at:F0}s ---").AppendLine(StripTags(text ?? "(null)"));
+                foreach (var mb in Object.FindObjectsOfType<MonoBehaviour>())
+                    if (mb is TiagoMocapFollower || mb is PuckMocapFollower || mb is TrackedFurniture || mb is MocapFrame)
+                        log.AppendLine($"[mocap] {mb.GetType().Name} '{mb.name}' pos={mb.transform.position:F2} yaw={mb.transform.eulerAngles.y:F1}");
                 Shot(Path.Combine(outDir, $"status_{at:F0}.png"));
             }
             catch (System.Exception e)
