@@ -7,6 +7,7 @@ stops, q or Ctrl+C stops and quits. h stops and asks to move the arm to 'home' (
 Not an emergency stop: keep the e-stop within reach.
 """
 import os
+import fcntl
 import select
 import subprocess
 import sys
@@ -61,6 +62,8 @@ def main():
                     if tty_in:
                         termios.tcsetattr(sys.stdin, termios.TCSADRAIN, old)
                     print("\r  stopped  ")
+                    fd = sys.stdin.fileno()  # the y/N prompt needs a blocking stdin
+                    fcntl.fcntl(fd, fcntl.F_SETFL, fcntl.fcntl(fd, fcntl.F_GETFL) & ~os.O_NONBLOCK)
                     subprocess.call([os.path.join(os.environ.get("PUPPET_ROOT", "."), "puppet"), "home"])
                     if tty_in:
                         termios.tcflush(sys.stdin, termios.TCIFLUSH)

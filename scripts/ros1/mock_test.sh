@@ -193,15 +193,13 @@ out=$(puppet reset-arm --yes 2>&1) && pass "reset-arm exit 0" || pass "reset-arm
 expect "back to extend, telepresence again" "ok .*arm_tp_controller running" "$out"
 check at extend || FAILS=$((FAILS + 1))
 
-step "./puppet home while telepresence runs: through the B-button node, telepresence stays"
-out=$(puppet home --yes 2>&1) && pass "home exit 0" || bad "home exit $?"
-expect "arm at home" "ok .*arm at home" "$out"
-check at home || FAILS=$((FAILS + 1))
-out=$(puppet check 2>&1) || true
-expect "telepresence still running" "ok .*arm_tp_controller running" "$out"
+step "./puppet home refuses while telepresence runs (B does that)"
+out=$(puppet home --yes 2>&1) && bad "home should refuse while telepresence runs" || pass "home refuses"
+expect "home names B" "use B in the headset" "$out"
 
-step "./puppet drive: h asks, then homes the arm"
-puppet reset-arm --yes >/dev/null 2>&1 || true
+step "./puppet drive: h asks, then homes the arm (after ./puppet down)"
+puppet down >/dev/null 2>&1 || true
+sleep 3
 out=$(on_arch "(until rosnode list 2>/dev/null | grep -q puppet_drive; do sleep 0.2; done; sleep 1; printf h; sleep 8; printf 'y\n'; sleep 40; printf q) | ./puppet drive" 2>&1) \
   && pass "drive exit 0" || bad "drive exit $?"
 expect "drive asks before moving the arm" "moves to 'home' now" "$out"
