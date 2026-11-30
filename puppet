@@ -50,7 +50,8 @@ die()  { echo "${R}error:${N} $*" >&2; exit 1; }
 confirm() {
   [[ "${ASSUME_YES:-false}" == true ]] && return 0
   local ans=""
-  read -r -p "${B}$* [y/N] ${N}" ans
+  printf '%s' "${B}$* [y/N] ${N}" >&2  # not read -p: that prints only on a terminal
+  read -r ans
   [[ "$ans" == [yY]* ]]
 }
 
@@ -73,7 +74,7 @@ SSH_OPTS=(-o "ControlMaster=auto" -o "ControlPath=$HOME/.ssh/puppet-%r@%h:%p" -o
 
 tiago() {  # tiago [-t] "<command>": run a command on TIAGo inside its PAL environment
   local tty=()
-  if [[ "${1:-}" == -t ]]; then tty=(-t); shift; fi
+  if [[ "${1:-}" == -t ]]; then tty=(-t); shift; else tty=(-n); fi
   ssh "${SSH_OPTS[@]}" "${tty[@]}" "$TIAGO_SSH" "$TIAGO_SETUP && $1"
 }
 
@@ -85,7 +86,9 @@ topic_live() { timeout "${2:-3}" rostopic echo -n 1 "$1" >/dev/null 2>&1; }
 port_open()  { timeout 2 bash -c "</dev/tcp/$1/$2" 2>/dev/null; }
 service_up() { timeout 5 rosservice list 2>/dev/null | grep -qx "$1"; }
 # timeout: a shared connection whose robot was switched off hangs forever instead of failing.
-tiago_batch() { timeout 15 ssh "${SSH_OPTS[@]}" -o BatchMode=yes -o ConnectTimeout=5 "$TIAGO_SSH" "$TIAGO_SETUP && $1"; }
+# -n / </dev/null: background SSH must not touch the terminal's input (it would swallow keys
+# and leave stdin non-blocking, which breaks a later y/N prompt).
+tiago_batch() { timeout 15 ssh -n "${SSH_OPTS[@]}" -o BatchMode=yes -o ConnectTimeout=5 "$TIAGO_SSH" "$TIAGO_SETUP && $1" </dev/null; }
 
 drop_stale_ssh() {  # close a shared connection that no longer reaches TIAGo
   if ssh "${SSH_OPTS[@]}" -O check "$TIAGO_SSH" 2>/dev/null && ! tiago_batch true 2>/dev/null; then
