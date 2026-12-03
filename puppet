@@ -217,10 +217,22 @@ doctor() {
     hydra)
       if ROS_MASTER_URI=$HYDRA_MASTER_URI timeout 6 rostopic list >/dev/null 2>&1; then
         ok "central mocap: hydra's master $HYDRA_MASTER_URI answers"
-        for n in "$BASE_TOPIC" "$PUCK_TOPIC"; do
-          if ROS_MASTER_URI=$HYDRA_MASTER_URI timeout 6 rostopic list 2>/dev/null | grep -qx "$n"; then ok "hydra publishes $n"
-          else warn "hydra does not publish $n (ROS1 server on? Home Assistant: Lab map -> OptiTrack -> ROS1; rigid body in Motive?)"; fi
-        done
+        # Topics with a live publisher only (-p), and a real message: a topic name stays listed while
+        # anything subscribes to it, even a dead node, which made this say ok on 2026-12-03 while
+        # hydra published nothing.
+        local pubs; pubs=$(ROS_MASTER_URI=$HYDRA_MASTER_URI timeout 6 rostopic list -p 2>/dev/null)
+        if ! grep -q '^/natnet_ros/.*/pose$' <<<"$pubs"; then
+          fail "hydra publishes no /natnet_ros/*/pose at all: its driver gets nothing from Motive."
+          echo "        Motive on $MOTIVE_IP: Streaming pane, Broadcast Frame Data on, unicast. Another NatNet"
+          echo "        client may hold Motive's only unicast slot. Then Home Assistant: OptiTrack off, then ROS1."
+        else
+          for n in "$BASE_TOPIC" "$PUCK_TOPIC"; do
+            if ! grep -qx "$n" <<<"$pubs"; then
+              warn "hydra does not publish $n (rigid body named like that in Motive? hydra learns names when it starts: Home Assistant, OptiTrack off, then ROS1)"
+            elif ROS_MASTER_URI=$HYDRA_MASTER_URI topic_live "$n" 3; then ok "hydra streams $n"
+            else warn "hydra publishes $n but sent nothing in 3 s (rigid body out of view, or disabled in Motive?)"; fi
+          done
+        fi
       else fail "central mocap: hydra's master $HYDRA_MASTER_URI not reachable"; bad=1; fi ;;
     motive)
       warn "MOCAP_SOURCE=motive: this machine takes Motive's only NatNet slot; central mocap (hydra/medusa) must be off"
