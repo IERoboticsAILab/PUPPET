@@ -11,7 +11,7 @@
   overrides them from config/puppet.env.
 -->
 <launch>
-  <!-- NatNet connection (Motive on gaia -> archimedes) -->
+  <!-- NatNet connection (Motive on gaia -> archimedes), source:=motive only -->
   <arg name="server_ip" default="10.205.3.3"/>
   <arg name="client_ip" default="10.205.3.122"/>
 
@@ -23,11 +23,33 @@
   <arg name="base_topic" default="/natnet_ros/umh_tiago_base/pose"/>
   <arg name="puck_topic" default="/natnet_ros/umh_object_mahika/pose"/>
 
-  <include file="$(find optitrack_ros_communication)/launch/optitrack_nodes.launch">
-    <arg name="serverIP" value="$(arg server_ip)"/>
-    <arg name="clientIP" value="$(arg client_ip)"/>
-    <arg name="udp_client" value="$(arg udp_client)"/>
-  </include>
+  <!-- Where the rigid-body poses come from:
+         hydra  = the lab's central mocap server. hydra is Motive's only NatNet client (Motive
+                  unicast serves one client), so PUPPET relays /natnet_ros/<body>/pose from
+                  hydra's master to this one and never connects to Motive itself.
+         motive = this machine connects to Motive directly (the original setup). Only when
+                  central mocap is switched off: a second client takes hydra's place. -->
+  <arg name="source" default="hydra"/>
+  <arg name="hydra_master" default="http://10.205.10.254:11311"/>
+  <!-- More bodies to relay from hydra, by Motive name (space-separated), for apps that show them -->
+  <arg name="extra_bodies" default="table shelf"/>
+
+  <group if="$(eval arg('source') == 'hydra')">
+    <!-- The two bodies PUPPET uses (their names are taken from the topics), plus extra_bodies. roslaunch allows
+         $(eval) only as a whole attribute, so the names get their own args. -->
+    <arg name="base_body" value="$(eval arg('base_topic').split('/')[2])"/>
+    <arg name="puck_body" value="$(eval arg('puck_topic').split('/')[2])"/>
+    <node pkg="puppet_bringup" type="mocap_relay_ros1.py" name="mocap_relay" output="screen" respawn="true" respawn_delay="2"
+          args="--hydra $(arg hydra_master) $(arg base_body) $(arg puck_body) $(arg extra_bodies)"/>
+  </group>
+
+  <group if="$(eval arg('source') == 'motive')">
+    <include file="$(find optitrack_ros_communication)/launch/optitrack_nodes.launch">
+      <arg name="serverIP" value="$(arg server_ip)"/>
+      <arg name="clientIP" value="$(arg client_ip)"/>
+      <arg name="udp_client" value="$(arg udp_client)"/>
+    </include>
+  </group>
 
   <!-- TIAGo base pose -> /odom_mocap -->
   <node pkg="puppet_bringup" type="pose_to_odom.py" name="optitrack_pose_to_odom" output="screen">

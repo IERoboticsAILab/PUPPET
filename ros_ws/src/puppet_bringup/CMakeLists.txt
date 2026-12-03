@@ -8,6 +8,7 @@ catkin_package()
 catkin_install_python(PROGRAMS
   scripts/pose_to_odom.py
   scripts/puck_pose_to_odom.py
+  scripts/mocap_relay_ros1.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 

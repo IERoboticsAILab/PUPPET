@@ -12,6 +12,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--arm", type=str, default=None)
 parser.add_argument("--motion", type=str, default=None)
 
+MOTION_TIMEOUT = 30.0  # [s] longest PlayMotion goal, approach planning included
+
 def tp_controller_names(cs):
   # Looked up on every switch, not once at startup: tp_arm_motion starts in the same launch
   # file as the spawner, so at startup the *_tp_controller list is often still empty, and
@@ -59,22 +61,36 @@ def execute_arm_motion(command):
     rospy.loginfo("Motion '%s' already completed." % command)
     return True, None
 
-  rospy.loginfo("Executing motion: %s", command)
+  # The Quest app asks for "offer". ~offer_motion (default "offer") names the PlayMotion motion
+  # played for it: arm following only maps hand motion 1:1 from some start poses, and PAL's
+  # offer is not one of them (up/down and left/right mirrored, wrist rolled 90 degrees).
+  motion = rospy.get_param("~offer_motion", "offer") if command == "offer" else command
+  if motion != command:
+    rospy.loginfo("Executing motion: %s (plays '%s')", command, motion)
+  else:
+    rospy.loginfo("Executing motion: %s", command)
 
   goal = PlayMotionGoal()
-  goal.motion_name = command
+  goal.motion_name = motion
   goal.skip_planning = False
 
   pre_switch_controllers()
   rospy.sleep(3.0) # important
 
   client.send_goal(goal)
-  client.wait_for_result(rospy.Duration(10.0))
+  # home after offer takes about 13 s. A wait that times out returns no result (None), which
+  # used to count as success: the controllers were switched back mid-motion and Unity was told
+  # the motion was done.
+  finished = client.wait_for_result(rospy.Duration(MOTION_TIMEOUT))
   action_res = client.get_result()
   success, err_str = False, None
 
+  if not finished:
+    client.cancel_goal()
+    err_str = "Motion '%s' did not finish within %.0f s" % (command, MOTION_TIMEOUT)
+    rospy.logerr(err_str)
   # for some reason, action_res is sometimes None
-  if action_res is None or action_res.error_code == PlayMotionResult.SUCCEEDED:
+  elif action_res is None or action_res.error_code == PlayMotionResult.SUCCEEDED:
     rospy.loginfo("Motion '%s' completed." % command)
     current_state = command
     success = True
