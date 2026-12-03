@@ -8,7 +8,7 @@
 #   ./puppet check        one-shot health check of a running session
 #   ./puppet logs [NAME]  last lines of every process log, or of one (mocap, telepresence, arm_motion, play_motion)
 #   ./puppet reset-arm    stop telepresence, move to START_MOTION again, restart telepresence
-#   ./puppet drive        drive the base from the keyboard (hold w/s/a/d; let go to stop; h: arm home)
+#   ./puppet drive        drive the base from the keyboard, also while PUPPET is up (hold w/s/a/d; h: arm home)
 #   ./puppet home         arm to 'home' with PlayMotion (asks first; not while telepresence runs: use B)
 #   ./puppet attach       open the tmux session with all logs (leave again: Ctrl+B then D)
 #   ./puppet shell        a shell with the archimedes ROS environment loaded
@@ -434,7 +434,17 @@ drive() {
   ros_env
   master_up || die "TIAGo's ROS master ($ROS_MASTER_URI) does not answer"
   [[ "$(estop_state)" == True ]] && die "E-stop pressed: release it and press the blinking green button"
-  have_session && warn "telepresence is running: the Quest's thumbsticks drive the base too"
+  if have_session; then
+    # Older ROS-1 APKs publish the base command straight to the controller, past twist_mux;
+    # their steady stream of zeros then drowns the keyboard.
+    if rostopic info /mobile_base_controller/cmd_vel 2>/dev/null | grep -q unity_endpoint; then
+      warn "the Quest app drives /mobile_base_controller/cmd_vel directly (APK before keyboard-drive): it overrides the keys."
+      echo "        Quit the app, or add {\"from\": \"/mobile_base_controller/cmd_vel\", \"to\": \"/key_vel\"} to topicRemaps"
+      echo "        in the Quest's puppet_settings.json and reopen it."
+    else
+      ok "telepresence is running: a held key overrides the headset; PAL's joystick overrides both"
+    fi
+  fi
   echo "Arm in (home) and the floor around TIAGo clear?"
   exec python3 "$PUPPET_ROOT/scripts/drive.py"
 }

@@ -56,7 +56,7 @@ The settings live in `puppet_settings.json` in the app's folder on the Quest (`/
 
 | What | ROS 1 app | ROS 2 app (built in) |
 |---|---|---|
-| Base velocity (`geometry_msgs/Twist`) | `/mobile_base_controller/cmd_vel` | `/key_vel` (a twist_mux input; PAL's joystick still overrides it) |
+| Base velocity (`geometry_msgs/Twist`) | `/key_vel` (built in since keyboard-drive; before, `/mobile_base_controller/cmd_vel`) | `/key_vel` (a twist_mux input; PAL's joystick still overrides it) |
 | Camera (Unity adds `/compressed`) | `/xtion/rgb/image_raw` | `/head_front_camera/rgb/image_raw` |
 
 Every other name is the same in both apps. If the robot turns out to differ tomorrow, add an entry. `from` can be the ROS 1 name or the built-in ROS 2 name:

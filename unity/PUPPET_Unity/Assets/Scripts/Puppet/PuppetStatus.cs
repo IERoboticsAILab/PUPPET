@@ -210,7 +210,13 @@ namespace Puppet
             new TopicRemap { from = "/xtion/rgb/image_raw", to = "/head_front_camera/rgb/image_raw" },
         };
 #else
-        static readonly TopicRemap[] BuiltInRemaps = new TopicRemap[0];
+        static readonly TopicRemap[] BuiltInRemaps =
+        {
+            // Through twist_mux (/key_vel, priority 90), not straight to the controller: PAL's
+            // joystick (100) and ./puppet drive (/phone_vel, 98) then override the headset, which
+            // otherwise drowns them with the zeros it sends while the sticks rest.
+            new TopicRemap { from = "/mobile_base_controller/cmd_vel", to = "/key_vel" },
+        };
 #endif
 
         static Dictionary<string, string> RemapTable(TopicRemap[] builtIn, TopicRemap[] fromFile)

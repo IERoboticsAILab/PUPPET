@@ -26,7 +26,10 @@ motion: **press the e-stop**. Never try to catch the arm.
 To place TIAGo first (arm in, floor clear): `./puppet drive`. Hold `w`/`s` to drive
 forward/back, `a`/`d` to turn. TIAGo stops 0.6 s after you let go. `q` quits. It refuses while
 the e-stop is pressed. Speeds: `DRIVE_SPEED` (0.2 m/s) and `DRIVE_TURN` (0.4 rad/s) in the
-environment.
+environment. It also works while PUPPET is up: a held key overrides the headset's thumbsticks, PAL's
+joystick overrides both (twist_mux priorities 98, 90 and 100), and the headset gets the base back
+0.5 s after you let go. That needs an APK that sends the base command through twist_mux
+(`/key_vel`); with an older one `./puppet drive` says so and how to fix it without a rebuild.
 
 ```
 ./puppet up

@@ -5,7 +5,7 @@ For the APKs built on 2026-11-26 from branch `unity-ros2`. Install and status me
 ## Tested without the robot (2026-11-26)
 
 - **Both APKs build** with `unity/build_quest.sh` from a clean checkout of this branch. The script checked that `PUPPET-ros2.apk` was compiled for ROS 2 and `PUPPET-ros1.apk` for ROS 1, and `aapt` shows separate app ids (`com.ProjectX.pxspatialversion.ros2` / `.ros1`) and labels (PUPPET ROS2 / PUPPET ROS1).
-- **The ROS 2 names are built in only where they should be:** `/key_vel` and `/head_front_camera/rgb/image_raw` are in the ROS 2 APK and not in the ROS 1 APK.
+- **The ROS 2 names are built in only where they should be:** `/head_front_camera/rgb/image_raw` is in the ROS 2 APK and not in the ROS 1 APK; `/key_vel` is in both (the ROS 1 APK since keyboard-drive, so `./puppet drive` can override the headset).
 - **The ROS 2 code compiles:** the Header/Time differences in `ArmCommander` and `HeadCommander` failed to compile before this branch (`seq` doesn't exist on ROS 2).
 - **The status text, in Play mode** with the main scene, against `unity/tools/fake_endpoint.py` (a stand-in for ROS-TCP-Endpoint), recording the text and screenshots at 1 to 12 s:
   - No endpoint: red `cannot reach robot endpoint 127.0.0.1:10000 (retrying)`.

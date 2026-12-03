@@ -30,7 +30,7 @@ A runtime switch would mean forking the connector and turning every `#if ROS2` i
 
 ## Differences
 
-- Topic names. The scene keeps the ROS 1 names, and the ROS 2 build renames two of them when the app starts (`BuiltInRemaps` in `PuppetStatus.cs`):
+- Topic names. The scene keeps the ROS 1 names, and the ROS 2 build renames two of them when the app starts (`BuiltInRemaps` in `PuppetStatus.cs`). The ROS 1 build renames the base velocity to `/key_vel` too (Gallium's twist_mux has the same input at priority 90), so `./puppet drive` (`/phone_vel`, 98) and the joystick can override the headset:
   - base velocity `/mobile_base_controller/cmd_vel` becomes `/key_vel`. 25.01's diff_drive controller only takes `TwistStamped`, and `/key_vel` is a twist_mux input with priority 90, below PAL's joystick (100). So the joystick still overrides the headset. twist_mux's `key_vel` timeout is 0.5 s and the controller's `cmd_vel_timeout` is 0.25 s, so the base stops within about 0.75 s if the headset or WiFi drops. `BaseCommander` publishes at a steady rate even with the sticks released (it ramps down to zero and keeps sending zero), so while PUPPET runs it holds `key_vel`. Lower-priority twist_mux inputs, such as navigation, are blocked during that time; the joystick is not.
   - camera `/xtion/rgb/image_raw` becomes `/head_front_camera/rgb/image_raw` (25.01's Astra driver).
 
