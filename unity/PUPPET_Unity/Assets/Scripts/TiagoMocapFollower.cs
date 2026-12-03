@@ -17,12 +17,15 @@ public class TiagoMocapFollower : MonoBehaviour
     public MocapFrame frame;
     [Tooltip("Model forward is Unity +z; ROS forward x maps to Unity x.")]
     public float modelYawOffset = 90f;
+    [Tooltip("Where the robot's centre is from the rigid body's pivot (m): x right, z forward, in the robot's heading. Set from puppet_settings.json.")]
+    public Vector3 pivotOffset = Vector3.zero;
 
     [Header("Smoothing")]
     public float smoothing = 10f;
 
     private ROSConnection ros;
-    private Vector3 mappedPos;
+    private Vector3 mappedPos;       // the robot's centre (the pivot moved by pivotOffset), frame-local
+    private Vector3 pivotPos;        // the rigid body's pivot, frame-local
     private Quaternion mappedRot;
     private Quaternion bodyRot;      // the rigid body's rotation, mapped, without modelYawOffset
     private Vector3 spotPos;         // where TIAGo stands in the scene before mocap moves it
@@ -62,13 +65,19 @@ public class TiagoMocapFollower : MonoBehaviour
 
     void PoseCallback(PoseStampedMsg msg)
     {
-        mappedPos = MocapFrame.MapPosition(msg.pose.position);
+        pivotPos = MocapFrame.MapPosition(msg.pose.position);
         bodyRot = MocapFrame.MapRotation(msg.pose.orientation);
-        mappedRot = MocapFrame.YawOnly(bodyRot * Quaternion.Euler(0f, modelYawOffset, 0f));
+        UpdateMapped();
         if (!havePose)
             firstPoseTime = Time.time;
         havePose = true;
         LastPoseTime = Time.time;
+    }
+
+    void UpdateMapped()
+    {
+        mappedRot = MocapFrame.YawOnly(bodyRot * Quaternion.Euler(0f, modelYawOffset, 0f));
+        mappedPos = pivotPos + mappedRot * pivotOffset;
     }
 
     // Puts TIAGo back on its scene spot with its current pose (and current modelYawOffset), moving
@@ -77,7 +86,7 @@ public class TiagoMocapFollower : MonoBehaviour
     {
         if (!havePose || frame == null)
             return;
-        mappedRot = MocapFrame.YawOnly(bodyRot * Quaternion.Euler(0f, modelYawOffset, 0f));
+        UpdateMapped();
         frame.Anchor(spotPos, spotRot, mappedPos, mappedRot);
         placed = false;
     }

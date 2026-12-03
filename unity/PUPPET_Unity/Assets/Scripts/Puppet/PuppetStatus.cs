@@ -156,13 +156,17 @@ namespace Puppet
                 Debug.Log("[PUPPET] Audio off (puppet_settings.json \"audio\": false)");
             }
             foreach (var f in FindObjectsOfType<TiagoMocapFollower>())
+            {
                 f.modelYawOffset = s.robotYawOffset;
+                f.pivotOffset = new Vector3(s.robotOffsetRight, 0f, s.robotOffsetForward);
+            }
             foreach (var f in FindObjectsOfType<TrackedFurniture>())
             {
                 if (f.topicName.Contains("/table/")) f.yawOffset = s.tableYawOffset;
                 else if (f.topicName.Contains("/shelf/")) f.yawOffset = s.shelfYawOffset;
             }
-            Debug.Log($"[PUPPET] Yaw offsets: robot {s.robotYawOffset}, table {s.tableYawOffset}, shelf {s.shelfYawOffset}");
+            Debug.Log($"[PUPPET] Yaw offsets: robot {s.robotYawOffset}, table {s.tableYawOffset}, shelf {s.shelfYawOffset}; " +
+                      $"TIAGo's centre {s.robotOffsetForward} m ahead, {s.robotOffsetRight} m right of its pivot");
 
             foreach (var p in FindObjectsOfType<PuckMocapFollower>())
             {

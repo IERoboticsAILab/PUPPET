@@ -31,8 +31,14 @@ namespace Puppet
         public bool audio = false;
         // Turns the robot model relative to its OptiTrack rigid body (Unity yaw = offset - body yaw).
         // The model faces Unity +z, so 90 would mean the body's x axis is the robot's forward.
-        // -3: measured on 2026-11-30 from a rosbag (16 straight drives): forward = body yaw + 93.
-        public float robotYawOffset = -3f;
+        // 0: the rigid body recreated on 2026-12-03, measured with the puck in the gripper (the
+        // gripper's position from TF against the puck's from mocap). The 2026-11-30 body was -3.
+        public float robotYawOffset = 0f;
+        // Where TIAGo's centre (base_footprint) is from its rigid body's pivot, in metres along the
+        // robot's heading. Motive puts a new body's pivot at its markers' centre; the 2026-12-03
+        // body's is 0.08 m behind the robot's centre (same measurement).
+        public float robotOffsetForward = 0.08f;
+        public float robotOffsetRight = 0f;
         // Extra yaw for the table and shelf models (Unity degrees; +turns clockwise seen from above).
         // Measured 2026-11-30: with these, the table's long side is perpendicular to TIAGo's forward
         // and the shelf's parallel to it, as in the lab.
@@ -59,7 +65,9 @@ namespace Puppet
         // there (they may be lost afterwards); TIAGo and the puck keep following mocap.
         public bool calibrateOnStart = true;
         // TIAGo's forward points at the table's centre (replaces robotYawOffset at calibration).
-        public bool robotFacesTable = true;
+        // Off: TIAGo rarely stands on the table's centre line (6 deg off on 2026-11-30 and on
+        // 2026-12-03); a measured robotYawOffset is better. Use it when the rigid body is new.
+        public bool robotFacesTable = false;
         public float tableTopHeight = 0.75f;
 
         public const string FileName = "puppet_settings.json";
