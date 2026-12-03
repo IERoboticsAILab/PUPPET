@@ -58,6 +58,11 @@ public class PuckMocapFollower : MonoBehaviour
     private bool placed = false;
     private float firstPoseTime;
 
+    public bool HasPose => havePose;
+    public float LastPoseTime { get; private set; } = -1f;
+    public Vector3 MappedPosition => mappedPos;   // frame-local; y is the marker's height above the floor
+    public void Snap() => placed = false;
+
     // TRUE while TIAGo is holding the object
     private bool isHeld = false;
 
@@ -129,6 +134,7 @@ public class PuckMocapFollower : MonoBehaviour
         if (!havePose)
             firstPoseTime = Time.time;
         havePose = true;
+        LastPoseTime = Time.time;
     }
 
 

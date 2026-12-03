@@ -33,6 +33,27 @@ public class TrackedFurniture : MonoBehaviour
     private bool havePose;
     private bool placed;
     private float firstPoseTime;
+    private bool fixedPlacement;    // placed by MocapCalibration: ignore the rigid body from now on
+
+    // The rigid body's latest pivot (frame-local), kept even while the placement is fixed.
+    public bool HasPose { get; private set; }
+    public float LastPoseTime { get; private set; } = -1f;
+    public Vector3 LastMappedPosition { get; private set; }
+    // The furniture model (LabFurnitureSetup puts it as the only child; its long side is its x).
+    public Transform Model => transform.childCount > 0 ? transform.GetChild(0) : null;
+
+    // Fixes the furniture at a frame-local pivot position and heading (Unity degrees); later
+    // rigid-body poses (or none, if the body is lost) no longer move it.
+    public void PlaceFixed(Vector3 pivot, float yaw)
+    {
+        mappedPos = pivot;
+        mappedRot = Quaternion.Euler(0f, yaw, 0f);
+        fixedPlacement = true;
+        if (!havePose)
+            firstPoseTime = Time.time;
+        havePose = true;
+        placed = false;
+    }
 
     void Start()
     {
@@ -50,7 +71,12 @@ public class TrackedFurniture : MonoBehaviour
 
     void PoseCallback(PoseStampedMsg msg)
     {
-        mappedPos = MocapFrame.MapPosition(msg.pose.position);
+        LastMappedPosition = MocapFrame.MapPosition(msg.pose.position);
+        LastPoseTime = Time.time;
+        HasPose = true;
+        if (fixedPlacement)
+            return;
+        mappedPos = LastMappedPosition;
         mappedRot = MocapFrame.MapRotation(msg.pose.orientation);
         if (yawOnly)
             mappedRot = MocapFrame.YawOnly(mappedRot);

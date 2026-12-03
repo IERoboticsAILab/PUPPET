@@ -52,6 +52,15 @@ namespace Puppet
         public float puckOffsetForward = 0f;
         // TIAGo's head looks this many degrees down when the operator looks straight ahead.
         public float headPitchDown = 10f;
+        // Mocap calibration (MocapCalibration.cs): once when the app starts, and again when the left
+        // X button is held for 1 s. Expects the lab layout: TIAGo facing the table (markers on two
+        // diagonal corners of the top), the puck on the table, the shelf beside TIAGo. It places
+        // the table and shelf from their marker centres, long sides facing TIAGo, and keeps them
+        // there (they may be lost afterwards); TIAGo and the puck keep following mocap.
+        public bool calibrateOnStart = true;
+        // TIAGo's forward points at the table's centre (replaces robotYawOffset at calibration).
+        public bool robotFacesTable = true;
+        public float tableTopHeight = 0.75f;
 
         public const string FileName = "puppet_settings.json";
         public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);

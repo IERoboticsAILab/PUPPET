@@ -262,6 +262,17 @@ namespace Puppet
             }
         }
 
+        public static PuppetSettings Settings => Instance != null ? Instance.settings : null;
+
+        // A short message under the status lines (e.g. the mocap calibration result).
+        public static void ReportNotice(string line, float showForSeconds)
+        {
+            var s = Instance;
+            if (s == null) return;
+            s.pickerNotice = line;
+            s.pickerNoticeUntil = Time.realtimeSinceStartup + showForSeconds;
+        }
+
         // Called by ArmCommander.
         public static void ReportArm(string line, bool isError, float showForSeconds)
         {

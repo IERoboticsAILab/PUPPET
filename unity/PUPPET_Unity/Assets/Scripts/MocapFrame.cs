@@ -65,14 +65,20 @@ public class MocapFrame : MonoBehaviour
         if (Ready)
             return;
         if (anchorOnRobot)
-        {
-            float yaw = YawOnly(robot.rotation).eulerAngles.y - YawOnly(mappedRot).eulerAngles.y;
-            var rot = Quaternion.Euler(0f, yaw, 0f);
-            var pos = robot.position - rot * mappedPos;
-            pos.y = transform.position.y;
-            transform.SetPositionAndRotation(pos, rot);
-            Debug.Log($"[MocapFrame] Anchored on TIAGo: frame at {pos:F2}, yaw {yaw:F1}");
-        }
+            Anchor(robot.position, robot.rotation, mappedPos, mappedRot);
         Ready = true;
+    }
+
+    // Moves the frame so that a robot at mappedPos/mappedRot (frame-local) stands at spotPos/spotRot
+    // in the scene. Also used by MocapCalibration to re-anchor on TIAGo's current pose.
+    public void Anchor(Vector3 spotPos, Quaternion spotRot, Vector3 mappedPos, Quaternion mappedRot)
+    {
+        float yaw = YawOnly(spotRot).eulerAngles.y - YawOnly(mappedRot).eulerAngles.y;
+        var rot = Quaternion.Euler(0f, yaw, 0f);
+        var pos = spotPos - rot * mappedPos;
+        pos.y = transform.position.y;
+        transform.SetPositionAndRotation(pos, rot);
+        Ready = true;
+        Debug.Log($"[MocapFrame] Anchored on TIAGo: frame at {pos:F2}, yaw {yaw:F1}");
     }
 }

@@ -24,7 +24,16 @@ public class TiagoMocapFollower : MonoBehaviour
     private ROSConnection ros;
     private Vector3 mappedPos;
     private Quaternion mappedRot;
+    private Quaternion bodyRot;      // the rigid body's rotation, mapped, without modelYawOffset
+    private Vector3 spotPos;         // where TIAGo stands in the scene before mocap moves it
+    private Quaternion spotRot;
     private bool havePose;
+
+    public bool HasPose => havePose;
+    public float LastPoseTime { get; private set; } = -1f;
+    public Vector3 MappedPosition => mappedPos;
+    // Heading (Unity degrees, frame-local) of the rigid body alone; the model's is this + modelYawOffset.
+    public float BodyHeading => MocapFrame.YawOnly(bodyRot).eulerAngles.y;
     private bool placed;
     private float firstPoseTime;
     private float sceneHeight;
@@ -35,6 +44,8 @@ public class TiagoMocapFollower : MonoBehaviour
     void Start()
     {
         sceneHeight = transform.position.y;
+        spotPos = transform.position;
+        spotRot = transform.rotation;
         if (TryGetComponent<UnityEngine.ArticulationBody>(out var body) && body.isRoot)
             root = body;
         if (frame == null)
@@ -52,11 +63,23 @@ public class TiagoMocapFollower : MonoBehaviour
     void PoseCallback(PoseStampedMsg msg)
     {
         mappedPos = MocapFrame.MapPosition(msg.pose.position);
-        mappedRot = MocapFrame.YawOnly(
-            MocapFrame.MapRotation(msg.pose.orientation) * Quaternion.Euler(0f, modelYawOffset, 0f));
+        bodyRot = MocapFrame.MapRotation(msg.pose.orientation);
+        mappedRot = MocapFrame.YawOnly(bodyRot * Quaternion.Euler(0f, modelYawOffset, 0f));
         if (!havePose)
             firstPoseTime = Time.time;
         havePose = true;
+        LastPoseTime = Time.time;
+    }
+
+    // Puts TIAGo back on its scene spot with its current pose (and current modelYawOffset), moving
+    // the shared frame and so everything placed through it.
+    public void Reanchor()
+    {
+        if (!havePose || frame == null)
+            return;
+        mappedRot = MocapFrame.YawOnly(bodyRot * Quaternion.Euler(0f, modelYawOffset, 0f));
+        frame.Anchor(spotPos, spotRot, mappedPos, mappedRot);
+        placed = false;
     }
 
     void Update()
