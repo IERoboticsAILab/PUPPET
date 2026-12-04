@@ -175,6 +175,8 @@ namespace Puppet
             }
             foreach (var h in FindObjectsOfType<HeadCommander>())
                 h.restPitchDown = s.headPitchDown;
+            foreach (var a in FindObjectsOfType<ArmCommander>())
+                a.rotationScale = s.armRotationScale;
             Debug.Log($"[PUPPET] Puck marker {s.puckMarkerHeight} m up, offset ({s.puckOffsetRight}, {s.puckOffsetUp}, {s.puckOffsetForward}); head rest pitch {s.headPitchDown} deg down");
 
             // Operator viewpoint, relative to TIAGo's start pose. The mocap frame anchors TIAGo at its

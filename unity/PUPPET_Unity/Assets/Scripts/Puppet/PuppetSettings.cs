@@ -56,6 +56,9 @@ namespace Puppet
         public float puckOffsetRight = -0.02f;
         public float puckOffsetUp = 0f;
         public float puckOffsetForward = 0f;
+        // Gripper rotation per hand rotation (tilt, turn and twist), from where following started.
+        // The scene had 0.25 (and lost most of it; see ArmCommander). Position stays at 0.6.
+        public float armRotationScale = 1f;
         // TIAGo's head looks this many degrees down when the operator looks straight ahead.
         public float headPitchDown = 10f;
         // Mocap calibration (MocapCalibration.cs): once when the app starts, and again when the left

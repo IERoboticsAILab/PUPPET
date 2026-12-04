@@ -81,7 +81,9 @@ Sequence:
    Facing the other way flips forward/back and left/right.
 2. A, wait for the head to follow.
 3. B, wait until the arm stops at `extend`.
-4. Move the right hand slowly, keep facing the same way. TIAGo's hand moves 0.6× as far as yours.
+4. Move the right hand slowly, keep facing the same way. TIAGo's hand moves 0.6× as far as yours,
+   and the gripper turns as much as your hand does (tilt, turn and twist, from where following
+   started; at most 90°). `armRotationScale` in `puppet_settings.json` scales the turning.
 
 A again stops following: arm and head hold where they are.
 
@@ -104,9 +106,6 @@ level. Not yet confirmed on the robot: see the checklist.
 > - **Arm directions also depend on which way you face.** The app sends the hand's offset in the
 >   Quest's tracking axes. Recenter (hold the Meta button) facing the way TIAGo faces, then don't
 >   turn around while following.
-> - **Wrist turns are mirrored.** The app converts rotations with two axes flipped: twisting or
->   turning the hand left turns the gripper right. Tilting up and down is right. Keep the wrist
->   still during the demo.
 > - **The robot model in the app may drive the wrong way.** Two scripts move it at the same time,
 >   one from mocap and one from wheel odometry, with different axis conventions. Neither is right
 >   for every start pose, and turning TIAGo before `up` doesn't fix it. Drive by the video, not

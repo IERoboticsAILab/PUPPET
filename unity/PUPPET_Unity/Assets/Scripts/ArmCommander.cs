@@ -28,11 +28,8 @@ public class ArmCommander : MonoBehaviour
     public float rotationDeadzoneDeg = 0.5f;
     public float smoothing = 12f;
     
-    [Header("Wrist Control")]
-    [Tooltip("Enable independent wrist twist control")]
-    public bool enableWristTwist = true;
-    [Tooltip("Scale wrist rotation separately from arm rotation")]
-    public float wristTwistScale = 1.0f;
+    [Tooltip("Largest gripper rotation away from its start orientation (degrees).")]
+    public float maxRotationDeg = 90f;
 
     [Header("Collision Detection")]
     [Tooltip("Enable to stop arm when collision detected")]
@@ -66,13 +63,9 @@ public class ArmCommander : MonoBehaviour
     private Vector3 filteredPosition;
 
     private Quaternion rawOrientation;
-    private Quaternion lastRawOrientation;
+    private Quaternion initialOrientation;
     private Quaternion currentOrientation = Quaternion.identity;
     private Quaternion filteredOrientation = Quaternion.identity;
-    
-    // Separate tracking for arm vs wrist
-    private Quaternion baseArmOrientation = Quaternion.identity;
-    private float wristTwistAngle = 0f;
 
     private float awaitingResponseUntilTimeout = -1;
     private uint seq = 0;
@@ -171,8 +164,6 @@ public class ArmCommander : MonoBehaviour
             initialOrientationSet = false;
             filteredPosition = Vector3.zero;
             filteredOrientation = Quaternion.identity;
-            baseArmOrientation = Quaternion.identity;
-            wristTwistAngle = 0f;
         }
         else
         {
@@ -242,48 +233,30 @@ public class ArmCommander : MonoBehaviour
 
         if (!initialOrientationSet)
         {
-            lastRawOrientation = rawOrientation;
+            initialOrientation = rawOrientation;
             filteredOrientation = Quaternion.identity;
             initialOrientationSet = true;
             return;
         }
 
-        Quaternion delta = rawOrientation * Quaternion.Inverse(lastRawOrientation);
-        lastRawOrientation = rawOrientation;
-
+        // The hand's rotation since following started, in the tracking frame, like the position
+        // (rawPosition - initialPosition): tilt, turn and twist alike, all scaled by rotationScale.
+        // It used to add up per-frame changes through a Slerp that kept only a fraction of each
+        // (12 x 14 ms) and dropped any change under the deadzone, so the gripper tilted a few
+        // degrees for a 45-degree tilt of the hand, and not at all when tilting slowly.
+        Quaternion delta = rawOrientation * Quaternion.Inverse(initialOrientation);
         delta.ToAngleAxis(out float angleDeg, out Vector3 axis);
+        if (angleDeg > 180f) angleDeg -= 360f;
 
-        if (angleDeg < rotationDeadzoneDeg || float.IsNaN(axis.x))
-            return;
+        Quaternion target = Quaternion.identity;
+        if (!float.IsNaN(axis.x) && Mathf.Abs(angleDeg) >= rotationDeadzoneDeg)
+            target = Quaternion.AngleAxis(Mathf.Clamp(angleDeg * rotationScale, -maxRotationDeg, maxRotationDeg), axis);
 
-        // Separate wrist twist (rotation around forward axis) from arm rotation
-        if (enableWristTwist)
-        {
-            // Extract the twist component (rotation around controller's forward/Z axis)
-            Vector3 forward = lastRawOrientation * Vector3.forward;
-            float twistComponent = Vector3.Dot(axis, forward);
-            
-            // If rotation is mostly around the forward axis, it's wrist twist
-            if (Mathf.Abs(twistComponent) > 0.7f) // 70% threshold
-            {
-                // This is wrist rotation
-                wristTwistAngle += angleDeg * Mathf.Sign(twistComponent) * wristTwistScale;
-                Debug.Log($"🔄 Wrist twist: {wristTwistAngle:F1}°");
-                return; // Don't apply to arm orientation
-            }
-        }
-
-        // This is arm orientation (pitch/yaw, not twist)
-        angleDeg *= rotationScale;
-        Quaternion scaledDelta = Quaternion.AngleAxis(angleDeg, axis);
-
-        baseArmOrientation = Quaternion.Slerp(
-            baseArmOrientation,
-            baseArmOrientation * scaledDelta,
-            Time.deltaTime * smoothing
+        filteredOrientation = Quaternion.Slerp(
+            filteredOrientation,
+            target,
+            1f - Mathf.Exp(-smoothing * Time.deltaTime)
         );
-
-        filteredOrientation = baseArmOrientation;
     }
 
     void OnArmMotionResponse(ArmMotionResponse response)
@@ -294,8 +267,6 @@ public class ArmCommander : MonoBehaviour
             initialOrientationSet = false;
             filteredPosition = Vector3.zero;
             filteredOrientation = Quaternion.identity;
-            baseArmOrientation = Quaternion.identity;
-            wristTwistAngle = 0f;
             armExtended = !armExtended;
             Debug.Log($"Arm {(armExtended ? "EXTENDED" : "HOME")}");
             Puppet.PuppetStatus.ReportArm($"Arm: '{pendingMotion}' done", false, 3f);
@@ -330,9 +301,7 @@ public class ArmCommander : MonoBehaviour
         if (!motionEnabled || processingServiceRequest) return;
         if (!armExtended || !initialPositionSet || !initialOrientationSet) return;
 
-        // Combine arm orientation with wrist twist
-        Quaternion wristTwist = Quaternion.AngleAxis(wristTwistAngle, Vector3.forward);
-        currentOrientation = filteredOrientation * wristTwist;
+        currentOrientation = filteredOrientation;
 
         // Collision check (keeping your existing complex logic)
         if (enableCollisionDetection && gripperColliding && gripperCol != null)
