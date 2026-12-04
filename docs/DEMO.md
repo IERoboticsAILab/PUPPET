@@ -59,7 +59,7 @@ Ctrl+C closes the status view; the demo keeps running. `./puppet status` opens i
 `./puppet attach`: in the attached windows a Ctrl+C or `exit` stops that process).
 
 **Showing the headset view** (screen share, or a TV by HDMI/AirPlay mirroring), on the Mac the
-Quest is connected to: `quest-cast` (= `scripts/quest_cast.sh`). It opens a window with the
+Quest is connected to: `./puppet cast` (= `quest-cast` = `scripts/quest_cast.sh`). It opens a window with the
 middle of the left eye and reconnects by itself. USB cable, or once per Quest reboot
 `quest-cast wifi-setup` with the cable in, then it works over the lab WiFi. `quest-cast --wide`
 shows more, with more lens distortion. Meta's own casting needs a Meta account on the TV.
