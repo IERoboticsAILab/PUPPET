@@ -13,6 +13,7 @@
 #   ./puppet home         arm to 'home' with PlayMotion (asks first; not while telepresence runs: use B)
 #   ./puppet attach       open the tmux session with all logs (leave again: Ctrl+B then D)
 #   ./puppet shell        a shell with the archimedes ROS environment loaded
+#   ./puppet cast         on the Mac with the Quest: show the wearer's view in a window (scripts/quest_cast.sh)
 #
 # Options for up / reset-arm:
 #   --yes        do not ask before the arm moves (only once the operator has checked the area)
@@ -522,6 +523,7 @@ case "$cmd" in
   attach)    tm attach -t "$SESSION" ;;
   status)    status_view "$@" ;;
   logs)      logs "$@" ;;
+  cast)      exec "$PUPPET_ROOT/scripts/quest_cast.sh" "$@" ;;
   _tiago_batch) tiago_batch "$1" ;;
   shell)
     # ~/.bashrc first, then the PUPPET environment, so a ROS_MASTER_URI in .bashrc cannot win.
