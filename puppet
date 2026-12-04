@@ -9,6 +9,7 @@
 #   ./puppet logs [NAME]  last lines of every process log, or of one (mocap, telepresence, arm_motion, play_motion)
 #   ./puppet reset-arm    stop telepresence, move to START_MOTION again, restart telepresence
 #   ./puppet drive        drive the base from the keyboard, also while PUPPET is up (hold w/s/a/d; h: arm home)
+#   ./puppet unlock-base  release the base when PAL's charging monitor keeps it locked after unplugging
 #   ./puppet home         arm to 'home' with PlayMotion (asks first; not while telepresence runs: use B)
 #   ./puppet attach       open the tmux session with all logs (leave again: Ctrl+B then D)
 #   ./puppet shell        a shell with the archimedes ROS environment loaded
@@ -129,6 +130,44 @@ print(next((c.state for c in cs if c.name == sys.argv[1]), "missing"))
 EOF
 }
 running() { [[ "$(controller_state "$1")" == running ]]; }
+
+# twist_mux locks and the charger: "pause=locked joystick=free plugged=False charging=False docked=False".
+base_lock() { timeout 12 python3 "$PUPPET_ROOT/scripts/base_lock.py" 2>/dev/null || echo "pause=unknown"; }
+on_charger() { [[ "$1" == *plugged=True* || "$1" == *charging=True* || "$1" == *docked=True* ]]; }
+
+# PAL's charging_monitor holds twist_mux's pause lock while TIAGo charges, and has kept it after
+# the cable was unplugged (2026-12-04): every base command, the joystick's too, is dropped and
+# the robot just doesn't drive. Restarting that one PAL app (no motion) releases it.
+restart_charging_monitor() {
+  # Not tiago_batch: stopping and starting a PAL app can take longer than its 15 s.
+  timeout 40 ssh -n "${SSH_OPTS[@]}" -o BatchMode=yes -o ConnectTimeout=5 "$TIAGO_SSH" "$TIAGO_SETUP && rosservice call /pal_startup_control/stop \"app: 'charging_monitor'\" >/dev/null && sleep 2 && rosservice call /pal_startup_control/start \"{app: 'charging_monitor', args: ''}\" >/dev/null" </dev/null
+}
+
+# base_lock_check [fix]: report whether the base can drive; with "fix", offer to release a stuck lock.
+base_lock_check() {
+  local s; s=$(base_lock)
+  case "$s" in
+    *pause=free*joystick=locked*) warn "base: PAL's joystick holds priority (its priority button): only the joystick drives"; return 0 ;;
+    *pause=free*) ok "base not locked (twist_mux)"; return 0 ;;
+    *pause=unknown*) warn "base lock unknown (no twist_mux diagnostics from TIAGo)"; return 0 ;;
+  esac
+  if on_charger "$s"; then
+    fail "TIAGo is charging ($s): PAL locks the base until the cable is unplugged / it leaves the dock"
+    return 1
+  fi
+  fail "base locked by PAL's charging_monitor with no charger connected (it got stuck after unplugging)"
+  if [[ "${1:-}" != fix ]]; then
+    echo "        ./puppet unlock-base restarts that PAL app on TIAGo (no motion), or reboot TIAGo"
+    return 1
+  fi
+  confirm "Restart PAL's charging_monitor on TIAGo to release it (no motion)?" || return 1
+  restart_charging_monitor || { fail "could not restart charging_monitor on TIAGo (SSH to $TIAGO_SSH?)"; return 1; }
+  sleep 4
+  s=$(base_lock)
+  if [[ "$s" == *pause=free* ]]; then ok "base unlocked"; return 0; fi
+  fail "still locked after the restart ($s): reboot TIAGo"
+  return 1
+}
 
 wait_for() {  # wait_for <seconds> <description> <command...>
   # Wall-clock time: a single check can take seconds itself (SSH, rosservice).
@@ -254,6 +293,7 @@ doctor() {
     esac
     if topic_live /joint_states 5; then ok "/joint_states publishing"
     else warn "/joint_states not publishing (motors off? if the green button blinks, press it)"; fi
+    base_lock_check || true  # only driving needs it
     for n in /natnet_ros /mocap_relay /optitrack_pose_to_odom /puck_pose_to_odom /tp_controller_switcher /tp_arm_motion; do
       if node_up "$n"; then warn "$n already running (earlier session?): stop it before ./puppet up"; fi
     done
@@ -434,6 +474,7 @@ drive() {
   ros_env
   master_up || die "TIAGo's ROS master ($ROS_MASTER_URI) does not answer"
   [[ "$(estop_state)" == True ]] && die "E-stop pressed: release it and press the blinking green button"
+  base_lock_check fix || die "TIAGo's base does not take commands now: see above"
   if have_session; then
     # Older ROS-1 APKs publish the base command straight to the controller, past twist_mux;
     # their steady stream of zeros then drowns the keyboard.
@@ -447,6 +488,12 @@ drive() {
   fi
   echo "Arm in (home) and the floor around TIAGo clear?"
   exec python3 "$PUPPET_ROOT/scripts/drive.py"
+}
+
+unlock_base() {
+  ros_env
+  master_up || die "TIAGo's ROS master ($ROS_MASTER_URI) does not answer"
+  base_lock_check fix
 }
 
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; }
@@ -470,6 +517,7 @@ case "$cmd" in
   doctor)    doctor ;;
   reset-arm) reset_arm ;;
   drive)     drive ;;
+  unlock-base) unlock_base ;;
   home)      arm_home ;;
   attach)    tm attach -t "$SESSION" ;;
   status)    status_view "$@" ;;

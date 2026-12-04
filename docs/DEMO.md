@@ -130,6 +130,7 @@ The status view names the broken part and the fix. The common ones:
 | `TIAGo ... does not answer` | TIAGo on? archimedes and TIAGo on the lab network? |
 | `ROS master ... not answering` | TIAGo still booting: wait 2 min after power-on. Never start a `roscore` on archimedes. |
 | `E-stop PRESSED` | Twist the red button to release it, then press the blinking green button. |
+| TIAGo doesn't drive (keyboard, headset, joystick), and `./puppet drive` says the base is locked | Charging: PAL locks the base while the cable is in or it is docked. Unplug. If it stays locked with no charger (PAL's charging_monitor got stuck, seen 2026-12-04), `./puppet drive` offers to restart that PAL app (no motion); or `./puppet unlock-base`; or reboot TIAGo. |
 | `Joint states silent` | Motors off: press the blinking green button. |
 | `Controllers: ...` | `./puppet reset-arm` (arm back to its start pose, telepresence again). |
 | `Controllers: PlayMotion has the arm` | Normal for up to 30 s after B. Longer: `./puppet reset-arm`. |
